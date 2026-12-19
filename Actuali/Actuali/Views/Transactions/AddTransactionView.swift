@@ -497,10 +497,10 @@ struct AddTransactionView: View {
                     Label {
                         // One line: a rule can fill it in while the payee is
                         // being typed, and a wrapping one grew the row mid-entry.
-                        Text(verbatim: CategoryIcons.nameWithoutEmoji(category.name))
+                        Text(verbatim: CategoryAppearance.nameWithoutEmoji(category.name))
                             .lineLimit(1)
                     } icon: {
-                        CategoryIconView(category: category, size: 28)
+                        CategoryTile(category: category, size: 28)
                     }
                 } else {
                     Label("Category", systemImage: "tag")

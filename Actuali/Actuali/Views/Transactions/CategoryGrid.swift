@@ -1,29 +1,26 @@
 import SwiftUI
 
 /// A category's icon: the one picked for it, the emoji its name starts with,
-/// or one suggested by its name.
-struct CategoryIconView: View {
+/// or one its name suggests.
+struct CategoryTile: View {
+    @EnvironmentObject private var budgetStore: BudgetStore
     let category: Category
     var size: CGFloat = 44
-    @AppStorage(CategoryIcons.key) private var savedIcons = Data()
+    @ObservedObject private var icons = AccountIconCustomizationStore.shared
+    @AppStorage(CategoryAppearance.colorsKey) private var colors = Data()
 
     var body: some View {
-        let saved = CategoryIcons.load(savedIcons)[category.id]
-        let icon = saved ?? CategoryIcons.suggested(for: category.name)
-        let color = CategoryIcons.color(named: icon.color)
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                .fill(color.opacity(0.18))
-            if saved == nil, let emoji = CategoryIcons.emoji(in: category.name) {
-                Text(verbatim: emoji).font(.system(size: size * 0.5))
-            } else {
-                Image(systemName: icon.symbol)
-                    .font(.system(size: size * 0.42, weight: .medium))
-                    .foregroundStyle(color)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        let suggested = CategoryAppearance.suggested(for: category.name)
+        let name = icons.categoryIcons(for: budgetStore.currentBudgetId)[category.id]
+            ?? CategoryAppearance.emoji(in: category.name) ?? suggested.symbol
+        let color = CategoryAppearance.color(
+            named: CategoryAppearance.chosenColors(colors)[category.id] ?? suggested.color
+        )
+        CustomIcon(name: name, size: size * 0.45)
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
@@ -36,7 +33,7 @@ struct CategoryGrid: View {
     let onPick: () -> Void
 
     @State private var frequentIds: [String] = []
-    @State private var changingIcon: Category?
+    @AppStorage(CategoryAppearance.colorsKey) private var colors = Data()
     @ScaledMetric(relativeTo: .caption) private var rowHeight = 84.0
     private static let columns = 4
 
@@ -88,9 +85,7 @@ struct CategoryGrid: View {
         .task(id: isIncome) {
             frequentIds = await budgetStore.frequentCategoryIds()
         }
-        .sheet(item: $changingIcon) { category in
-            CategoryIconPicker(category: category)
-        }
+        .modifier(CategoryIconPicker(budgetID: budgetStore.currentBudgetId))
         .accessibilityIdentifier("categoryGrid")
     }
 
@@ -101,8 +96,8 @@ struct CategoryGrid: View {
             onPick()
         } label: {
             VStack(spacing: 4) {
-                CategoryIconView(category: category)
-                Text(verbatim: CategoryIcons.nameWithoutEmoji(category.name))
+                CategoryTile(category: category)
+                Text(verbatim: CategoryAppearance.nameWithoutEmoji(category.name))
                     .font(.caption)
                     .lineLimit(2, reservesSpace: true)
                     .multilineTextAlignment(.center)
@@ -125,8 +120,13 @@ struct CategoryGrid: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("categoryGrid.\(block.id).\(category.id)")
         .contextMenu {
-            Button(String(localized: "Change Icon"), systemImage: "paintpalette") {
-                changingIcon = category
+            PickCategoryIconButton(id: category.id)
+            Menu(String(localized: "Color"), systemImage: "circle.lefthalf.filled") {
+                ForEach(CategoryAppearance.colors, id: \.name) { entry in
+                    Button(entry.color.spokenName) {
+                        colors = CategoryAppearance.choosing(entry.name, for: category.id, in: colors)
+                    }
+                }
             }
         }
     }
@@ -200,108 +200,9 @@ struct CategorySuggestionLabel: View {
     }
 }
 
-/// Picks a category's icon and its color.
-struct CategoryIconPicker: View {
-    let category: Category
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage(CategoryIcons.key) private var savedIcons = Data()
-    @State private var searchText = ""
-
-    private var icon: CategoryIcon {
-        CategoryIcons.load(savedIcons)[category.id] ?? CategoryIcons.suggested(for: category.name)
-    }
-
-    private func save(_ icon: CategoryIcon?) {
-        savedIcons = CategoryIcons.setting(icon, for: category.id, in: savedIcons)
-    }
-
-    var body: some View {
-        let icon = icon
-        let found = CategoryIcons.available(matching: searchText)
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    VStack(spacing: 8) {
-                        CategoryIconView(category: category, size: 64)
-                        Text(verbatim: category.name).font(.headline)
-                    }
-                    .frame(maxWidth: .infinity)
-                    colorRow(icon)
-                    ForEach(found, id: \.group.id) { entry in
-                        Text(entry.group.title)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.isHeader)
-                        symbolGrid(entry.symbols, icon: icon)
-                    }
-                    if found.isEmpty {
-                        ContentUnavailableView.search(text: searchText)
-                    }
-                }
-                .padding()
-            }
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search icons"))
-            .navigationTitle(String(localized: "Change Icon"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Reset")) { save(nil) }
-                        .disabled(CategoryIcons.load(savedIcons)[category.id] == nil)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Done")) { dismiss() }
-                }
-            }
-        }
-    }
-
-    private func colorRow(_ icon: CategoryIcon) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 40))], spacing: 8) {
-            ForEach(CategoryIcons.colors, id: \.name) { entry in
-                Button {
-                    save(CategoryIcon(symbol: icon.symbol, color: entry.name))
-                } label: {
-                    Circle()
-                        .fill(entry.color)
-                        .frame(width: 30, height: 30)
-                        .padding(4)
-                        .overlay {
-                            if entry.name == icon.color {
-                                Circle().strokeBorder(.primary, lineWidth: 2)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(entry.color.accessibilityName))
-                .accessibilityAddTraits(entry.name == icon.color ? .isSelected : [])
-            }
-        }
-    }
-
-    private func symbolGrid(_ symbols: [String], icon: CategoryIcon) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 52))], spacing: 8) {
-            ForEach(symbols, id: \.self) { symbol in
-                Button {
-                    save(CategoryIcon(symbol: symbol, color: icon.color))
-                } label: {
-                    Image(systemName: symbol)
-                        .font(.title3)
-                        .foregroundStyle(CategoryIcons.color(named: icon.color))
-                        .frame(width: 48, height: 48)
-                        .background(
-                            CategoryIcons.color(named: icon.color).opacity(symbol == icon.symbol ? 0.35 : 0.12),
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(symbol == icon.symbol ? .isSelected : [])
-            }
-        }
-    }
-}
-
 private extension Color {
-    var accessibilityName: String {
+    /// The system's own name for it, in the user's language.
+    var spokenName: String {
         UIColor(self).accessibilityName
     }
 }

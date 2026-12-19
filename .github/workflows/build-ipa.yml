@@ -69,7 +69,7 @@ jobs:
             -only-testing:ActualiTests/CurrencyAmountFormatTests \
             -only-testing:ActualiTests/BudgetStoreSaveTransactionTests \
             -only-testing:ActualiTests/BudgetStoreConvertToTransferTests \
-            -only-testing:ActualiTests/CategoryIconTests \
+            -only-testing:ActualiTests/CategoryAppearanceTests \
             -only-testing:ActualiTests/DailyReviewReminderTests \
             -only-testing:ActualiTests/BudgetStoreUncategorizedTapActionTests \
             -only-testing:ActualiTests/AddTransactionPreviewTests \
