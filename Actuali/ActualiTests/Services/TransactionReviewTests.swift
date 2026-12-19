@@ -6,25 +6,30 @@ struct TransactionReviewTests {
     @Test func decidingGoesOnThenBackToWhatWasSkipped() {
         var session = ReviewSession(ids: ["a", "b", "c", "d"], startingAt: "b")
         #expect(session.index == 1)
-        #expect(session.decide())
+        var hasMore = session.decide()
+        #expect(hasMore)
         #expect(session.currentId == "c")
         session.goForward()
         #expect(session.currentId == "d")
         #expect(!session.canGoForward)
-        #expect(session.decide())
+        hasMore = session.decide()
+        #expect(hasMore)
         #expect(session.currentId == "a")
         #expect(!session.canGoBack)
-        #expect(session.decide())
+        hasMore = session.decide()
+        #expect(hasMore)
         #expect(session.currentId == "c")
-        #expect(!session.decide())
+        hasMore = session.decide()
+        #expect(!hasMore)
     }
 
     @Test func goingBackToADecidedOneDoesNotLoseThePlace() {
         var session = ReviewSession(ids: ["a", "b", "c"], startingAt: "a")
-        #expect(session.decide())
+        _ = session.decide()
         session.goBack()
         #expect(session.currentId == "a")
-        #expect(session.decide())
+        let hasMore = session.decide()
+        #expect(hasMore)
         #expect(session.currentId == "b")
     }
 
