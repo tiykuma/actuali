@@ -16,7 +16,7 @@ struct LogBankNotificationIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Notification Text"))
     var text: String
 
-    /// Empty means the Default Account in Settings.
+    /// Empty means the bank the notification names, then the Default Account.
     @Parameter(title: LocalizedStringResource("Account"))
     var account: AccountEntity?
 
@@ -29,26 +29,73 @@ struct LogBankNotificationIntent: AppIntent {
         guard let found = BankNotificationParser.parse(text) else { return .result() }
         let key = "\(account?.id ?? "")|\(text)"
         guard RecentNotifications.claim(key) else { return .result() }
-
-        var log = LogTransactionIntent()
-        log.account = account
-        log.amount = String(found.amount)
-        log.payee = found.payee
-        log.notes = found.memo
-        log.date = found.date
-        log.isIncome = found.isIncome
-        if !found.isIncome, let category = await BudgetStore.shared.pickedCategory(
-            payee: found.payee, notes: found.memo, cents: found.amount * 100, accountId: account?.id, date: found.date
-        ) {
-            log.category = CategoryEntity(id: category.id, name: category.name)
-        }
         do {
-            _ = try await log.perform(using: .shared)
+            try await log(found)
         } catch {
             RecentNotifications.release(key)
             throw error
         }
         return .result()
+    }
+
+    @MainActor
+    private func log(_ found: BankNotificationParser.Transaction) async throws {
+        let store = BudgetStore.shared
+        await store.ensureBudgetReady()
+        let open = await store.accountsForIntent().filter { !$0.closed }
+        func named(_ text: String) -> String? {
+            BankNotificationParser.account(namedIn: text, accounts: open.map { ($0.id, $0.name) })
+        }
+        func numbered(_ number: String) -> String? {
+            BankNotificationParser.account(number: number, mappings: store.cardAccountMappings)
+        }
+        // One automation can cover every bank: the notification says which.
+        let own = account?.id ?? named(found.head)
+            ?? VietnameseText.groups(#"\btk(?: vcb)?:? ?([\dx*]{4,})"#, in: found.head)?.text[1].flatMap(numbered)
+
+        if let transfer = found.transfer, transfer.isOwn, let own,
+           let other = found.isIncome
+           ? named(transfer.fromBank) ?? numbered(transfer.fromNumber)
+           : named(transfer.toBank) ?? numbered(transfer.toNumber),
+           other != own, let ownAccount = open.first(where: { $0.id == own }),
+           let otherAccount = open.first(where: { $0.id == other }) {
+            let (from, to) = found.isIncome ? (otherAccount, ownAccount) : (ownAccount, otherAccount)
+            let pair = "transfer|\(from.id)|\(to.id)|\(found.amount)"
+            // Both banks report it. Whichever comes second finds the first.
+            guard !RecentNotifications.settle("\(pair)|\(found.isIncome ? "out" : "in")") else { return }
+            // Left before writing, as the other bank can report while this runs.
+            let side = "\(pair)|\(found.isIncome ? "in" : "out")"
+            RecentNotifications.expect(side)
+            do {
+                try await store.createTransfer(
+                    fromAccountId: from.id, toAccountId: to.id, amountCents: found.amount * 100,
+                    date: Transaction.yyyymmdd(from: found.date ?? Date()), notes: found.memo, cleared: true
+                )
+            } catch {
+                _ = RecentNotifications.settle(side)
+                throw error
+            }
+            await store.flushPendingSync()
+            await TransactionLogNotifier.notifySuccess(
+                payee: "\(from.name) → \(to.name)", amountCents: found.amount * 100, currencyCode: store.currencyCode,
+                narrowSymbol: store.useNarrowCurrencySymbol, numberFormat: store.numberFormat
+            )
+            return
+        }
+
+        var log = LogTransactionIntent()
+        log.account = open.first { $0.id == own }.map { AccountEntity(id: $0.id, name: $0.name) } ?? account
+        log.amount = String(found.amount)
+        log.payee = found.payee
+        log.notes = found.memo
+        log.date = found.date
+        log.isIncome = found.isIncome
+        if !found.isIncome, let category = await store.pickedCategory(
+            payee: found.payee, notes: found.memo, cents: found.amount * 100, accountId: own, date: found.date
+        ) {
+            log.category = CategoryEntity(id: category.id, name: category.name)
+        }
+        _ = try await log.perform(using: store)
     }
 }
 
@@ -117,6 +164,34 @@ enum RecentNotifications {
         var recent = load(defaults)
         recent[hash(text)] = nil
         defaults.set(recent, forKey: key)
+    }
+
+    private static let transfersKey = "recentOwnTransfers"
+    // ponytail: half an hour for the other bank to report. Later than that the
+    // transfer is entered twice; widening it would merge equal transfers instead.
+    static let transferWindow: TimeInterval = 1800
+
+    /// Leaves word that one side of a transfer is entered, for the other side
+    /// to find. A list, as the same amount can be moved twice in a row.
+    @MainActor
+    static func expect(_ side: String, now: Date = Date(), defaults: UserDefaults = .standard) {
+        defaults.set(pendingSides(now, defaults) + [["side": hash(side), "at": now.timeIntervalSince1970]], forKey: transfersKey)
+    }
+
+    /// Whether the transfer's other side was already entered, using it up.
+    @MainActor
+    static func settle(_ otherSide: String, now: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
+        var sides = pendingSides(now, defaults)
+        guard let index = sides.firstIndex(where: { $0["side"] as? String == hash(otherSide) }) else { return false }
+        sides.remove(at: index)
+        defaults.set(sides, forKey: transfersKey)
+        return true
+    }
+
+    private static func pendingSides(_ now: Date, _ defaults: UserDefaults) -> [[String: Any]] {
+        (defaults.array(forKey: transfersKey) as? [[String: Any]] ?? []).filter {
+            abs(now.timeIntervalSince1970 - ($0["at"] as? Double ?? 0)) < transferWindow
+        }
     }
 
     private static func load(_ defaults: UserDefaults) -> [String: Double] {

@@ -122,4 +122,56 @@ struct VietnameseCaptureTests {
         #expect(amounts.reduce(0, +) == 10_000_000)
         #expect(amounts.allSatisfy { $0.isMultiple(of: 100) })
     }
+
+    // MARK: - Which account, and transfers between one's own
+
+    private let tpbankIn = "(TPBank): 19/12/26;22:47\nTK: xxxx4567890\nPS:+3.000VND\nSD: 3.027VND\nSD KHA DUNG: 3.027VND\nND: MBVCB.11122233344.1234ABCDEFGH.TRAN THI MAI chuyen tien.CT tu 1012345678 TRAN THI MAI toi 00987654321 TRAN THI MAI tai TPBANK\nSO GD: 31"
+    private let vcbOut = "Số dư TK VCB 1012345678 -1,000 VND lúc 19-12-2026 22:45:57. Số dư 142,308 VND. Ref MBVCB.11122233345.123456.TRAN THI MAI chuyen tien.CT tu 1012345678 TRAN THI MAI toi 0987654321 TRAN THI MAI tai MB"
+    private let banks = [("cash", "Cash"), ("mb", "MB"), ("vcb", "Vietcombank"), ("momo", "MoMo"), ("bidv", "BIDV"), ("tp", "TPBank")].map { (id: $0.0, name: $0.1) }
+
+    @Test func realFormatsNameTheirAccountAndKeepNumbersOutOfNotes() throws {
+        let incoming = try #require(BankNotificationParser.parse(tpbankIn))
+        #expect(incoming.amount == 3000)
+        #expect(incoming.isIncome)
+        #expect(incoming.payee == "TRAN THI MAI")
+        #expect(incoming.memo == "TRAN THI MAI chuyen tien")
+        #expect(BankNotificationParser.account(namedIn: incoming.head, accounts: banks) == "tp")
+        #expect(incoming.transfer?.isOwn == true)
+        #expect(BankNotificationParser.account(namedIn: incoming.transfer?.fromBank ?? "", accounts: banks) == "vcb")
+
+        let outgoing = try #require(BankNotificationParser.parse(vcbOut))
+        #expect(outgoing.amount == 1000)
+        #expect(!outgoing.isIncome)
+        #expect(BankNotificationParser.account(namedIn: outgoing.head, accounts: banks) == "vcb")
+        #expect(BankNotificationParser.account(namedIn: outgoing.transfer?.toBank ?? "", accounts: banks) == "mb")
+    }
+
+    @Test func aTransferToSomeoneElseIsNotOnesOwn() throws {
+        let other = vcbOut.replacingOccurrences(of: "0987654321 TRAN THI MAI", with: "0987654321 LE VAN NAM")
+        let found = try #require(BankNotificationParser.parse(other))
+        #expect(found.transfer?.isOwn == false)
+        #expect(found.payee == "LE VAN NAM")
+    }
+
+    @Test func anAccountIsOnlyGuessedWhenItIsClear() {
+        #expect(BankNotificationParser.account(namedIn: "Bạn vừa nhận 5.000đ", accounts: banks) == nil)
+        #expect(BankNotificationParser.account(namedIn: "MB Bank: TK 03xx", accounts: banks + [(id: "mb2", name: "MB Tiết kiệm")]) == nil)
+        #expect(BankNotificationParser.account(number: "xxxx4567890", mappings: ["7890": "a", "4567890": "b"]) == "b")
+        #expect(BankNotificationParser.account(number: "xxxx4567890", mappings: ["1234": "a"]) == nil)
+    }
+
+    @Test @MainActor func theTwoSidesOfATransferPairOnce() throws {
+        let suite = "VietnameseCaptureTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date()
+        #expect(!RecentNotifications.settle("x|out", now: now, defaults: defaults))
+        RecentNotifications.expect("x|out", now: now, defaults: defaults)
+        RecentNotifications.expect("x|out", now: now, defaults: defaults)
+        #expect(RecentNotifications.settle("x|out", now: now.addingTimeInterval(60), defaults: defaults))
+        #expect(RecentNotifications.settle("x|out", now: now.addingTimeInterval(61), defaults: defaults))
+        #expect(!RecentNotifications.settle("x|out", now: now.addingTimeInterval(62), defaults: defaults))
+        RecentNotifications.expect("x|out", now: now, defaults: defaults)
+        #expect(!RecentNotifications.settle("x|out", now: now.addingTimeInterval(4000), defaults: defaults))
+    }
 }

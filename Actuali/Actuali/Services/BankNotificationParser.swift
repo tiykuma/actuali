@@ -12,6 +12,23 @@ enum BankNotificationParser {
         /// The transfer description, without balances or account numbers.
         var memo: String
         var date: Date?
+        /// What comes before the memo, accents removed: the bank's own words,
+        /// so the only part that can say whose notification it is.
+        var head = ""
+        var transfer: Transfer?
+    }
+
+    /// "CT tu 0123 NGUYEN VAN A toi 0456 NGUYEN VAN A tai MB", as interbank
+    /// transfers end their memo on both sides.
+    struct Transfer: Equatable {
+        var fromNumber, fromName, toNumber, toName, toBank: String
+        /// Known only from the sending bank's prefix on the reference.
+        var fromBank = ""
+
+        /// Same holder on both ends: money moved, not spent or earned.
+        var isOwn: Bool {
+            !fromName.isEmpty && fromName == toName
+        }
     }
 
     static func parse(_ text: String, calendar: Calendar = .current) -> Transaction? {
@@ -42,15 +59,80 @@ enum BankNotificationParser {
         }
         guard let found else { return nil }
 
-        let party = party(in: head, original: original, isIncome: found.isIncome)
-        let description = memo?.text ?? ""
+        let transfer = memo.flatMap { readTransfer(in: String(VietnameseText.fold($0.text))) }
+        let party = transfer.map { found.isIncome ? $0.fromName : $0.toName }
+            ?? readParty(in: head, original: original, isIncome: found.isIncome)
+        let description = message(of: memo?.text ?? "")
         return Transaction(
             amount: found.amount,
             isIncome: found.isIncome,
             payee: party.isEmpty ? payee(fromMemo: description) : party,
             memo: description,
-            date: date(in: head, calendar: calendar)
+            date: date(in: head, calendar: calendar),
+            head: head,
+            transfer: transfer
         )
+    }
+
+    private static func readTransfer(in folded: String) -> Transfer? {
+        let name = #"(\p{L}[\p{L} ]*?)"#
+        guard let match = VietnameseText.groups(
+            #"\bct tu (\d{6,}) "# + name + #" toi (\d{6,}) "# + name + #" tai ([\p{L}\d ]+)"#, in: folded
+        ) else { return nil }
+        let parts = match.text.map { ($0 ?? "").trimmingCharacters(in: .whitespaces) }
+        return Transfer(
+            fromNumber: parts[1], fromName: parts[2].uppercased(),
+            toNumber: parts[3], toName: parts[4].uppercased(), toBank: parts[5],
+            fromBank: folded.hasPrefix("mbvcb") ? "vcb" : ""
+        )
+    }
+
+    /// The memo as its sender wrote it: no reference codes in front, no
+    /// account numbers behind. This is what ends up in synced notes.
+    private static func message(of memo: String) -> String {
+        memo.replacingOccurrences(of: #"(?i)[. ]*\bCT tu \d{6,}.*$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^MBVCB(?:\.[A-Z0-9]*\d[A-Z0-9]*)+\."#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: trim)
+    }
+
+    // MARK: - Accounts
+
+    /// How each bank names itself in its notifications, and how people name
+    /// the account. Any other account is recognized by its own name.
+    private static let banks = [
+        #"\bmb(?: ?bank)?\b|\btk [\dx*]+ ?\| ?gd"#,
+        #"\bvietcombank\b|\bvcb\b|\bsd tk \d"#,
+        #"\btp ?bank\b"#,
+        #"\bbidv\b"#,
+        #"\bmomo\b"#,
+    ]
+
+    /// The one account `text` is about, by the first bank or account named in
+    /// it. Nil when nothing is named, or two accounts share that bank.
+    static func account(namedIn text: String, accounts: [(id: String, name: String)]) -> String? {
+        let text = String(VietnameseText.fold(text))
+        var first: (offset: Int, ids: [String])?
+        func consider(_ pattern: String, _ ids: [String]) {
+            guard !ids.isEmpty, let offset = VietnameseText.groups(pattern, in: text)?.range.lowerBound,
+                  offset < first?.offset ?? .max else { return }
+            first = (offset, ids)
+        }
+        let plain = accounts.map { (id: $0.id, name: String(VietnameseText.fold($0.name))) }
+        for bank in banks {
+            consider(bank, plain.filter { matches(bank, $0.name) }.map(\.id))
+        }
+        for account in plain where account.name.count >= 3 && !banks.contains(where: { matches($0, account.name) }) {
+            consider(#"\b"# + NSRegularExpression.escapedPattern(for: account.name) + #"\b"#, [account.id])
+        }
+        return first.flatMap { $0.ids.count == 1 ? $0.ids[0] : nil }
+    }
+
+    /// An account by its number, from Card & Account Mappings.
+    static func account(number: String, mappings: [String: String]) -> String? {
+        let digits = number.filter(\.isNumber)
+        guard digits.count >= 4 else { return nil }
+        return mappings.filter { $0.key.count >= 4 && $0.key.allSatisfy(\.isNumber) && digits.hasSuffix($0.key) }
+            .max { $0.key.count < $1.key.count }?.value
     }
 
     /// E-wallets write "Bạn đã thanh toán 50.000đ cho …": no sign, so a verb
@@ -89,7 +171,7 @@ enum BankNotificationParser {
     }
 
     /// "cho Highlands Coffee lúc 10:20", "từ NGUYEN VAN A", "tại CIRCLE K".
-    private static func party(in folded: String, original: [Character], isIncome: Bool) -> String {
+    private static func readParty(in folded: String, original: [Character], isIncome: Bool) -> String {
         let word = isIncome ? "tu" : "cho|tai|den|toi"
         let pattern = #"\b(?:"# + word + #")\s(?:(?:cua hang|nguoi nhan|so)\s)?(\p{L}[^|\n,;:]*?)(?=\s(?:luc|vao|ngay|so tien|thanh cong|voi|qua|bang|tu|cho|so du|ma|voi)\b|\s?[+-]?\d{1,3}(?:[.,]\d{3})+|\s[+-]|\.\s|\.?$|[|\n,;:!])"#
         var start = 0
