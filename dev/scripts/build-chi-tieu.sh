@@ -29,7 +29,8 @@ if [ "${1:-}" = --setup-sign ]; then
   read -rsp "Mật khẩu của file cert.p12 (không hiện khi gõ): " PASS
   echo
   KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
-  security import "$2/cert.p12" -k "$KEYCHAIN" -P "$PASS" -T /usr/bin/codesign
+  security import "$2/cert.p12" -k "$KEYCHAIN" -P "$PASS" -T /usr/bin/codesign \
+    || { echo "Chưa cài được. Thường là do sai mật khẩu, chạy lại lệnh này để thử lại."; exit 1; }
   unset PASS
   # Chứng chỉ trung gian của Apple; thiếu nó thì codesign không nhận chứng chỉ trên.
   curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o wwdr.cer
@@ -61,8 +62,10 @@ sign() {
   cp "$PROFILE" "$app/embedded.mobileprovision"
   xattr -cr "$app"
   # Ký từ trong ra ngoài. App dùng nguyên bộ quyền của profile, như Ksign.
-  find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 2>/dev/null \
-    | xargs -0 -n1 codesign -f -s "$identity" || return 1
+  if [ -d "$app/Frameworks" ]; then
+    find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 \
+      | xargs -0 -n1 codesign -f -s "$identity" || return 1
+  fi
   codesign -f -s "$identity" --entitlements "$entitlements" "$app" || return 1
   codesign --verify --deep --strict "$app" || return 1
   rm -f ChiTieu-signed.ipa
