@@ -127,37 +127,90 @@ struct VietnameseCaptureTests {
 
     private let tpbankIn = "(TPBank): 19/12/26;22:47\nTK: xxxx4567890\nPS:+3.000VND\nSD: 3.027VND\nSD KHA DUNG: 3.027VND\nND: MBVCB.11122233344.1234ABCDEFGH.TRAN THI MAI chuyen tien.CT tu 1012345678 TRAN THI MAI toi 00987654321 TRAN THI MAI tai TPBANK\nSO GD: 31"
     private let vcbOut = "Số dư TK VCB 1012345678 -1,000 VND lúc 19-12-2026 22:45:57. Số dư 142,308 VND. Ref MBVCB.11122233345.123456.TRAN THI MAI chuyen tien.CT tu 1012345678 TRAN THI MAI toi 0987654321 TRAN THI MAI tai MB"
-    private let banks = [("cash", "Cash"), ("mb", "MB"), ("vcb", "Vietcombank"), ("momo", "MoMo"), ("bidv", "BIDV"), ("tp", "TPBank")].map { (id: $0.0, name: $0.1) }
+    private let rules = [
+        BankRule(keywords: "TPBank", accountId: "tp", amountPattern: #"PS:\s*([+-])([\d.]+)"#),
+        BankRule(keywords: "VCB, Vietcombank, MBVCB", accountId: "vcb", amountPattern: #"TK VCB\s+\d+\s+([+-])([\d,]+)"#),
+        BankRule(keywords: "MB", accountId: "mb", amountPattern: #"GD:\s*([+-])([\d,]+)"#),
+        BankRule(keywords: "MoMo", accountId: "momo", amountPattern: #"([\d.]+)đ"#, incomeWords: "nhận"),
+    ]
 
-    @Test func realFormatsNameTheirAccountAndKeepNumbersOutOfNotes() throws {
-        let incoming = try #require(BankNotificationParser.parse(tpbankIn))
-        #expect(incoming.amount == 3000)
-        #expect(incoming.isIncome)
-        #expect(incoming.payee == "TRAN THI MAI")
-        #expect(incoming.memo == "TRAN THI MAI chuyen tien")
-        #expect(BankNotificationParser.account(namedIn: incoming.head, accounts: banks) == "tp")
-        #expect(incoming.transfer?.isOwn == true)
-        #expect(BankNotificationParser.account(namedIn: incoming.transfer?.fromBank ?? "", accounts: banks) == "vcb")
+    @Test func aRuleReadsItsOwnBankAndKeepsNumbersOutOfNotes() throws {
+        let incoming = try #require(BankRule.match(tpbankIn, in: rules))
+        #expect(incoming.rule.accountId == "tp")
+        #expect(incoming.found.amount == 3000)
+        #expect(incoming.found.isIncome)
+        #expect(incoming.found.payee == "TRAN THI MAI")
+        #expect(incoming.found.memo == "TRAN THI MAI chuyen tien")
+        let source = try #require(incoming.found.transfer)
+        #expect(source.isOwn)
+        #expect(BankRule.accountId(bank: source.fromBank, number: source.fromNumber, in: rules) == "vcb")
 
-        let outgoing = try #require(BankNotificationParser.parse(vcbOut))
-        #expect(outgoing.amount == 1000)
-        #expect(!outgoing.isIncome)
-        #expect(BankNotificationParser.account(namedIn: outgoing.head, accounts: banks) == "vcb")
-        #expect(BankNotificationParser.account(namedIn: outgoing.transfer?.toBank ?? "", accounts: banks) == "mb")
+        let outgoing = try #require(BankRule.match(vcbOut, in: rules))
+        #expect(outgoing.rule.accountId == "vcb")
+        #expect(outgoing.found.amount == 1000)
+        #expect(!outgoing.found.isIncome)
+        let target = try #require(outgoing.found.transfer)
+        #expect(BankRule.accountId(bank: target.toBank, number: target.toNumber, in: rules) == "mb")
+    }
+
+    @Test func withoutASignIncomeWordsDecide() {
+        #expect(BankRule.match("MoMo\nBạn vừa nhận được 100.000đ từ Nam", in: rules)?.found.isIncome == true)
+        #expect(BankRule.match("MoMo\nBạn đã thanh toán 45.000đ cho Circle K", in: rules)?.found.isIncome == false)
+    }
+
+    @Test func nothingIsReadWithoutARuleForIt() {
+        #expect(BankRule.match(tpbankIn, in: []) == nil)
+        #expect(BankRule.match("BIDV\nPS:+3.000VND", in: rules) == nil)
+        #expect(BankRule.match("TPBank\nPS:-3.000VND giao dịch không thành công", in: rules) == nil)
+        #expect(BankRule.match("TPBank\nƯu đãi đến 50.000đ", in: rules) == nil)
+    }
+
+    @Test func customPayeeAndNotesWinAndTwoAccountsSplitByDigits() {
+        let two = [("7890", "a"), ("1111", "b")].map {
+            BankRule(keywords: $0.0, accountId: $0.1, amountPattern: #"PS:\s*([+-])([\d.]+)"#, payeePattern: #"SO GD: (\d+)"#, notesPattern: "khong co")
+        }
+        let match = BankRule.match(tpbankIn, in: two)
+        #expect(match?.rule.accountId == "a")
+        #expect(match?.found.payee == "31")
+        #expect(match?.found.memo == "")
+    }
+
+    @Test func aDraftFromASampleReadsThatSample() {
+        for (sample, amount) in [
+            (tpbankIn, 3000), (vcbOut, 1000), ("MB Bank\nTK 03xxx789|GD: -1,250,000VND 19/12/26 10:20|SD: 549,400VND", 1_250_000),
+            ("MoMo\nBạn đã thanh toán 45.000đ cho Circle K", 45000),
+        ] {
+            var rule = BankRule()
+            rule.fillIn(from: sample)
+            #expect(BankRule.isValid(rule.amountPattern))
+            #expect(rule.read(sample)?.amount == amount, "\(rule.amountPattern)")
+        }
+        var kept = BankRule(keywords: "x", amountPattern: "y")
+        kept.fillIn(from: tpbankIn)
+        #expect(kept.keywords == "x")
+        #expect(kept.amountPattern == "y")
+    }
+
+    @Test func rulesAndUnreadTextsAreStored() throws {
+        let suite = "VietnameseCaptureTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        BankRule.save(rules, budgetId: "b", defaults: defaults)
+        #expect(BankRule.load(budgetId: "b", defaults: defaults) == rules)
+        #expect(BankRule.load(budgetId: "other", defaults: defaults).isEmpty)
+        UnreadNotifications.add("GD 5.000", defaults: defaults)
+        UnreadNotifications.add("GD 5.000", defaults: defaults)
+        UnreadNotifications.add("Ma OTP 123456", defaults: defaults)
+        #expect(UnreadNotifications.load(defaults: defaults) == ["GD 5.000"])
+        UnreadNotifications.remove("GD 5.000", defaults: defaults)
+        #expect(UnreadNotifications.load(defaults: defaults).isEmpty)
     }
 
     @Test func aTransferToSomeoneElseIsNotOnesOwn() throws {
         let other = vcbOut.replacingOccurrences(of: "0987654321 TRAN THI MAI", with: "0987654321 LE VAN NAM")
-        let found = try #require(BankNotificationParser.parse(other))
+        let found = try #require(BankRule.match(other, in: rules)?.found)
         #expect(found.transfer?.isOwn == false)
         #expect(found.payee == "LE VAN NAM")
-    }
-
-    @Test func anAccountIsOnlyGuessedWhenItIsClear() {
-        #expect(BankNotificationParser.account(namedIn: "Bạn vừa nhận 5.000đ", accounts: banks) == nil)
-        #expect(BankNotificationParser.account(namedIn: "MB Bank: TK 03xx", accounts: banks + [(id: "mb2", name: "MB Tiết kiệm")]) == nil)
-        #expect(BankNotificationParser.account(number: "xxxx4567890", mappings: ["7890": "a", "4567890": "b"]) == "b")
-        #expect(BankNotificationParser.account(number: "xxxx4567890", mappings: ["1234": "a"]) == nil)
     }
 
     @Test @MainActor func theTwoSidesOfATransferPairOnce() throws {

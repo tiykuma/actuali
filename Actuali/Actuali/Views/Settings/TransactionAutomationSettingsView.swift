@@ -100,6 +100,11 @@ struct TransactionAutomationSettingsView: View {
                         }
                     }
 
+                    NavigationLink(String(localized: "Bank Notifications")) {
+                        BankRulesView()
+                    }
+                    .accessibilityIdentifier("transactionAutomation.bankRules")
+
                     NavigationLink {
                         CreditCardsSettingsView()
                     } label: {

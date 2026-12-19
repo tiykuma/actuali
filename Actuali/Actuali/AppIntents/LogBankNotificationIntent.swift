@@ -16,7 +16,7 @@ struct LogBankNotificationIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Notification Text"))
     var text: String
 
-    /// Empty means the bank the notification names, then the Default Account.
+    /// Empty means the account of the Bank Notifications rule that reads it.
     @Parameter(title: LocalizedStringResource("Account"))
     var account: AccountEntity?
 
@@ -26,11 +26,20 @@ struct LogBankNotificationIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        guard let found = BankNotificationParser.parse(text) else { return .result() }
+        let store = BudgetStore.shared
+        await store.ensureBudgetReady()
+        let rules = BankRule.load(budgetId: store.currentBudgetId)
+        let match = BankRule.match(text, in: rules)
+        // Without a rule, only a shortcut that names its account may guess.
+        guard let found = match?.found ?? (account == nil ? nil : BankNotificationParser.parse(text)),
+              let own = account?.id ?? match?.rule.accountId else {
+            UnreadNotifications.add(text)
+            return .result()
+        }
         let key = "\(account?.id ?? "")|\(text)"
         guard RecentNotifications.claim(key) else { return .result() }
         do {
-            try await log(found)
+            try await log(found, own: own, rules: rules, store: store)
         } catch {
             RecentNotifications.release(key)
             throw error
@@ -39,24 +48,14 @@ struct LogBankNotificationIntent: AppIntent {
     }
 
     @MainActor
-    private func log(_ found: BankNotificationParser.Transaction) async throws {
-        let store = BudgetStore.shared
-        await store.ensureBudgetReady()
+    private func log(
+        _ found: BankNotificationParser.Transaction, own: String, rules: [BankRule], store: BudgetStore
+    ) async throws {
         let open = await store.accountsForIntent().filter { !$0.closed }
-        func named(_ text: String) -> String? {
-            BankNotificationParser.account(namedIn: text, accounts: open.map { ($0.id, $0.name) })
-        }
-        func numbered(_ number: String) -> String? {
-            BankNotificationParser.account(number: number, mappings: store.cardAccountMappings)
-        }
-        // One automation can cover every bank: the notification says which.
-        let own = account?.id ?? named(found.head)
-            ?? VietnameseText.groups(#"\btk(?: vcb)?:? ?([\dx*]{4,})"#, in: found.head)?.text[1].flatMap(numbered)
-
-        if let transfer = found.transfer, transfer.isOwn, let own,
+        if let transfer = found.transfer, transfer.isOwn,
            let other = found.isIncome
-           ? named(transfer.fromBank) ?? numbered(transfer.fromNumber)
-           : named(transfer.toBank) ?? numbered(transfer.toNumber),
+           ? BankRule.accountId(bank: transfer.fromBank, number: transfer.fromNumber, in: rules)
+           : BankRule.accountId(bank: transfer.toBank, number: transfer.toNumber, in: rules),
            other != own, let ownAccount = open.first(where: { $0.id == own }),
            let otherAccount = open.first(where: { $0.id == other }) {
             let (from, to) = found.isIncome ? (otherAccount, ownAccount) : (ownAccount, otherAccount)
@@ -84,7 +83,8 @@ struct LogBankNotificationIntent: AppIntent {
         }
 
         var log = LogTransactionIntent()
-        log.account = open.first { $0.id == own }.map { AccountEntity(id: $0.id, name: $0.name) } ?? account
+        // Even if since closed: that has to fail loudly, not land in another account.
+        log.account = AccountEntity(id: own, name: open.first { $0.id == own }?.name ?? "")
         log.amount = String(found.amount)
         log.payee = found.payee
         log.notes = found.memo
