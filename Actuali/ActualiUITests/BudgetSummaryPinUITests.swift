@@ -18,13 +18,9 @@ final class BudgetSummaryPinUITests: XCTestCase {
             NSPredicate(format: "label CONTAINS 'Suggested category: Groceries'")
         ).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // Tapping the suggestion takes it, without opening the picker.
         row.tap()
-
-        let suggestion = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'categoryPicker.suggestion.'")).firstMatch
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
-        XCTAssertEqual(suggestion.label, "Groceries")
-        suggestion.tap()
-        XCTAssertTrue(app.staticTexts["All Categorized"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["All Reviewed"].waitForExistence(timeout: 10))
     }
 
     @MainActor

@@ -75,33 +75,21 @@ jobs:
             -only-testing:ActualiTests/BudgetStoreUncategorizedTapActionTests \
             -only-testing:ActualiTests/AddTransactionPreviewTests \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
             | xcbeautify
 
-      # Shrunk and printed, so a layout can be checked from the log alone.
-      # Demo data only.
+      # The screens it prints are of demo data.
       - name: Screens
         if: always()
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          APP=$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/Actuali.app' -maxdepth 6 | head -1)
-          xcrun simctl bootstatus "$SIM" -b >/dev/null
-          xcrun simctl install "$SIM" "$APP"
-          ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
-          shot() {
-            xcrun simctl io "$SIM" screenshot "$1.png" >/dev/null 2>&1
-            sips -s format jpeg -s formatOptions 60 --resampleWidth 420 "$1.png" --out "$1.jpg" >/dev/null
-            echo "SCREEN $1 $(base64 -i "$1.jpg" | tr -d '\n')"
-          }
-          xcrun simctl ui "$SIM" appearance dark
-          for screen in add-transaction uncategorized; do
-            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
-            xcrun simctl launch "$SIM" "$ID" -loadDemoData -seedUncategorized
-            sleep 25
-            xcrun simctl openurl "$SIM" "actuali://$screen"
-            sleep 8
-            shot "$screen"
-          done
+          xcrun simctl ui "$SIM" appearance dark || true
+          xcodebuild test -project Actuali/Actuali.xcodeproj -scheme Actuali \
+            -destination "platform=iOS Simulator,id=$SIM" \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            -only-testing:ActualiUITests/TransactionReviewUITests 2>&1 \
+            | grep -E "SCREEN |error:|Test Case|TEST "
 
   ipa:
     runs-on: xcode-27

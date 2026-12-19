@@ -4692,6 +4692,7 @@ final class BudgetStore: ObservableObject {
             // defaults across launches, and earlier tests record demo-budget
             // history and browse other months).
             HistoryStore.shared.clearPersistedActions(budgetID: DemoDataSeeder.budgetId)
+            ReviewedTransactions.prune(keeping: [], budgetId: DemoDataSeeder.budgetId)
             lastViewedBudgetMonth = nil
             UserDefaults.standard.removeObject(
                 forKey: Self.excludedFromSpentDefaultsKey(for: DemoDataSeeder.budgetId)
