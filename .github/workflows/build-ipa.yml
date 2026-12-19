@@ -76,6 +76,32 @@ jobs:
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
             | xcbeautify
 
+      # Shrunk and printed, so a layout can be checked from the log alone.
+      # Demo data only.
+      - name: Screens
+        if: always()
+        timeout-minutes: 10
+        run: |
+          SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/Actuali.app' -maxdepth 6 | head -1)
+          xcrun simctl bootstatus "$SIM" -b >/dev/null
+          xcrun simctl install "$SIM" "$APP"
+          ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+          shot() {
+            xcrun simctl io "$SIM" screenshot "$1.png" >/dev/null 2>&1
+            sips -s format jpeg -s formatOptions 60 --resampleWidth 420 "$1.png" --out "$1.jpg" >/dev/null
+            echo "SCREEN $1 $(base64 -i "$1.jpg" | tr -d '\n')"
+          }
+          xcrun simctl ui "$SIM" appearance dark
+          for screen in add-transaction uncategorized; do
+            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
+            xcrun simctl launch "$SIM" "$ID" -loadDemoData -seedUncategorized
+            sleep 25
+            xcrun simctl openurl "$SIM" "actuali://$screen"
+            sleep 8
+            shot "$screen"
+          done
+
   ipa:
     runs-on: xcode-27
     timeout-minutes: 90
