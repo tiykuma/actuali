@@ -167,3 +167,28 @@ elif sign 2>&1 | tee sign.log; then
 else
   echo "Ký lỗi, bản chưa ký vẫn dùng được. Chi tiết: $DIR/sign.log"
 fi
+
+# Test trên iPhone giả lập, chỉ khi commit ghi [mac test]. Dùng dữ liệu mẫu;
+# lỗi test không làm hỏng bản IPA vừa ra.
+if git -C src log -1 --format=%s | grep -qF '[mac test]'; then
+  xcrun simctl list devices available > simulators.txt 2>&1 || true
+  SIM=$(grep -E '^ +iPhone' simulators.txt | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)
+  if [ -z "$SIM" ]; then
+    echo "NO_SIMULATOR" > test-status.txt
+    echo "Xcode chưa có iPhone giả lập nên bỏ qua phần test."
+  else
+    echo "RUNNING $(date '+%H:%M:%S')" > test-status.txt
+    echo "Đang test trên iPhone giả lập..."
+    run_tests() {
+      xcodebuild test -project src/Actuali/Actuali.xcodeproj -scheme Actuali \
+        -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath "$DIR/derived-test" \
+        -parallel-testing-enabled NO -collect-test-diagnostics never \
+        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 "$@"
+    }
+    RESULT=OK
+    run_tests -only-testing:ActualiUITests/TransactionReviewUITests > ui-test.log 2>&1 || RESULT=FAILED
+    run_tests -only-testing:ActualiTests > unit-test.log 2>&1 || RESULT=FAILED
+    echo "$RESULT $(git -C src rev-parse HEAD) $(date '+%H:%M:%S')" > test-status.txt
+    echo "Test: $RESULT"
+  fi
+fi
