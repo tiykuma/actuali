@@ -242,13 +242,18 @@ struct BudgetStoreSaveTransactionTests {
         #expect(historyOnly.resultCategoryId == "cat-gifts")
     }
 
-    @Test func aBankRulesDefaultCategoryIsOnlyForWhatNothingElsePlaces() async throws {
+    @Test func theLastCategoryOfAPayeeIsSuggestedNotFilledIn() async throws {
         let (database, path) = try await makeTestDatabase(TestSchema.core + [TestSchema.rules])
         defer { cleanup(path) }
         let store = try await makeTestStore(database: database)
+        let key = "suggestCategoryFromPayeeHistory"
+        let original = UserDefaults.standard.object(forKey: key)
+        defer { restoreUserDefault(key, to: original) }
+        store.suggestCategoryFromPayeeHistory = false
+        // Digits only, which the model is never asked about.
         store.payees = [payee(id: "payee-7", name: "7 11")]
         store.categoryGroups = [CategoryGroup(id: "g", name: "Expenses", isIncome: false, hidden: false, sortOrder: 0, categories: [
-            Category(id: "cat-dining", name: "Dining", groupId: "g", isIncome: false, hidden: false, sortOrder: 0),
+            Category(id: "cat-gifts", name: "Gifts", groupId: "g", isIncome: false, hidden: false, sortOrder: 0),
         ])]
         try await database.dbQueueForTesting.write { db in
             try db.execute(sql: "INSERT INTO payees (id, name) VALUES ('payee-7', '7 11')")
@@ -258,16 +263,10 @@ struct BudgetStoreSaveTransactionTests {
             """)
         }
 
-        // Digits only, which the model is never asked about.
-        func picked(_ payee: String, _ defaultId: String?) async -> String? {
-            await store.pickedCategory(
-                payee: payee, notes: "", cents: 500, accountId: "acct-1", date: nil, defaultId: defaultId
-            )?.id
-        }
-        #expect(await picked("42", "cat-dining") == "cat-dining")
-        #expect(await picked("42", nil) == nil)
-        #expect(await picked("42", "deleted") == nil)
-        #expect(await picked("7 11", "cat-dining") == nil)
+        #expect(await store.suggestedCategory(payee: "7 11", notes: "", isIncome: false)?.id == "cat-gifts")
+        #expect(await store.suggestedCategory(payee: "7 11", notes: "", isIncome: true) == nil)
+        #expect(await store.suggestedCategory(payee: "42", notes: "", isIncome: false) == nil)
+        #expect(try await store.automaticCategoryPreview(for: form(payeeName: "7 11")).resultCategoryId == nil)
     }
 
     @Test func payeeHistoryOffSkipsHistoryButKeepsRules() async throws {

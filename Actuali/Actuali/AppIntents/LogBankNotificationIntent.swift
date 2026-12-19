@@ -43,7 +43,7 @@ struct LogBankNotificationIntent: AppIntent {
         }
         do {
             try await RecentNotifications.inTurn {
-                try await log(found, own: own, categoryId: match?.rule.categoryId, rules: rules, store: store)
+                try await log(found, own: own, rules: rules, store: store)
             }
         } catch {
             RecentNotifications.release(key)
@@ -54,8 +54,7 @@ struct LogBankNotificationIntent: AppIntent {
 
     @MainActor
     private func log(
-        _ found: BankNotificationParser.Transaction, own: String, categoryId: String?,
-        rules: [BankRule], store: BudgetStore
+        _ found: BankNotificationParser.Transaction, own: String, rules: [BankRule], store: BudgetStore
     ) async throws {
         let open = await store.accountsForIntent().filter { !$0.closed }
         let cents = (found.isIncome ? 1 : -1) * found.amount * 100
@@ -100,7 +99,7 @@ struct LogBankNotificationIntent: AppIntent {
             }
         }
 
-        // Half of an own transfer gets no payee, whose history would bring a
+        // Half of an own transfer gets no payee, whose rules would bring a
         // category: moving money is neither spending nor income.
         let payee = isOwn ? "" : BankRule.knownPayee(
             found.payee, among: store.payees.filter { $0.transferAccountId == nil && !$0.tombstone }.map(\.name)
@@ -113,12 +112,6 @@ struct LogBankNotificationIntent: AppIntent {
         log.notes = found.memo
         log.date = found.date
         log.isIncome = found.isIncome
-        if !isOwn, !found.isIncome, let category = await store.pickedCategory(
-            payee: payee, notes: found.memo, cents: found.amount * 100, accountId: own, date: found.date,
-            defaultId: categoryId
-        ) {
-            log.category = CategoryEntity(id: category.id, name: category.name)
-        }
         let id = UUID().uuidString
         log.transactionId = id
         _ = try await log.perform(using: store)
@@ -185,10 +178,6 @@ struct LogDescribedTransactionIntent: AppIntent {
         log.date = draft.date
         log.isIncome = draft.isIncome
         if let category = store.categoryGroups.flatMap(\.categories).first(where: { $0.id == draft.categoryId }) {
-            log.category = CategoryEntity(id: category.id, name: category.name)
-        } else if !draft.isIncome, let category = await store.pickedCategory(
-            payee: draft.payee, notes: draft.notes, cents: cents, accountId: draft.accountId, date: draft.date
-        ) {
             log.category = CategoryEntity(id: category.id, name: category.name)
         }
         return try await log.perform(using: store)

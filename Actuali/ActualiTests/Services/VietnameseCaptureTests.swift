@@ -220,11 +220,10 @@ struct VietnameseCaptureTests {
         #expect(UnreadNotifications.load(defaults: defaults).isEmpty)
     }
 
-    @Test func aRuleSavedBeforeDefaultCategoriesStillLoads() throws {
-        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","keywords":"MB","accountId":"mb","amountPattern":"x","incomeWords":"","payeePattern":"","notesPattern":"","sample":""}"#
+    @Test func aRuleSavedWithADefaultCategoryStillLoads() throws {
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","keywords":"MB","accountId":"mb","amountPattern":"x","incomeWords":"","payeePattern":"","notesPattern":"","sample":"","categoryId":"c"}"#
         let rule = try JSONDecoder().decode(BankRule.self, from: Data(old.utf8))
         #expect(rule.keywords == "MB")
-        #expect(rule.categoryId == nil)
     }
 
     @Test func mbNamesTheOtherPartyOutsideTheNote() {

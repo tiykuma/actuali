@@ -3,7 +3,7 @@ import Foundation
 /// What tapping a row in the Uncategorized list opens (GH #260). Freshly
 /// imported transactions often need the payee fixed as well as the category,
 /// and the editor already carries a category field, so it can be the faster
-/// triage stop. Defaults to the category picker to keep the quick-tap flow.
+/// triage stop. Until one is chosen it is the editor, whose grid is as quick.
 enum UncategorizedTapAction: String, CaseIterable, Identifiable {
     case categoryPicker
     case transactionEditor
@@ -34,6 +34,6 @@ enum UncategorizedTapAction: String, CaseIterable, Identifiable {
     }
 
     static var persisted: UncategorizedTapAction {
-        resolved(from: UserDefaults.standard.string(forKey: defaultsKey))
+        UserDefaults.standard.string(forKey: defaultsKey).map { resolved(from: $0) } ?? .transactionEditor
     }
 }

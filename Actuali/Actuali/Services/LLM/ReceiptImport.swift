@@ -7,6 +7,8 @@ struct ReceiptCategoryLine: Equatable, Sendable {
     var amountCents: Int
     /// The items behind the amount, shown so the line can be recognised.
     var itemNames: [String]
+    /// The model's pick, offered in review but not filled in.
+    var suggestedCategoryId: String?
 }
 
 /// Where an analysed order goes once the user confirms it.
@@ -91,6 +93,23 @@ struct ReceiptDraft: Identifiable {
         guard totalCents > 0, totalCents <= ReceiptPrompt.maxCents else { return }
         order.totalCents = totalCents
         lines = ReceiptImport.scaled(lines, to: totalCents, unit: unit)
+    }
+
+    /// Turns the categories the model picked into suggestions, leaving the
+    /// choice to the user.
+    func offeringCategories() -> ReceiptDraft {
+        var draft = self
+        for index in draft.lines.indices {
+            draft.lines[index].suggestedCategoryId = draft.lines[index].categoryId
+            draft.lines[index].categoryId = nil
+        }
+        return draft
+    }
+
+    mutating func useSuggestions() {
+        for index in lines.indices where lines[index].categoryId == nil {
+            lines[index].categoryId = lines[index].suggestedCategoryId
+        }
     }
 
     func newAccount(in accounts: [Account]) -> Account? {

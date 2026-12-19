@@ -356,7 +356,7 @@ struct ReceiptImportView: View {
                     $0.id == budgetStore.defaultAccountId && ReceiptImport.canAddReceipt(to: $0)
                 }?.id,
                 unit: budgetStore.usesWholeAmounts ? 100 : 1
-            ) { await budgetStore.transactions(matchable: $0) }
+            ) { await budgetStore.transactions(matchable: $0) }.map { $0.offeringCategories() }
             phase = .picking
             showingReview = true
         } catch is CancellationError {

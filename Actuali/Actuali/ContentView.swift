@@ -158,7 +158,8 @@ struct ContentView: View {
                         categoryId: prefill.categoryId,
                         isIncome: prefill.isIncome,
                         cleared: prefill.cleared,
-                        splitLines: prefill.splitLines
+                        splitLines: prefill.splitLines,
+                        suggestedCategoryId: prefill.suggestedCategoryId
                     )
                 } else {
                     ContentUnavailableView(

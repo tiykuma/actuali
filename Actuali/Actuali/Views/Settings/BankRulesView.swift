@@ -143,20 +143,10 @@ private struct BankRuleEditor: View {
                         }
                     }
                     .accessibilityIdentifier("bankRule.account")
-                    NavigationLink {
-                        CategoryPickerView(selectedCategoryId: $rule.categoryId)
-                    } label: {
-                        LabeledContent(
-                            String(localized: "Default Category"),
-                            value: budgetStore.categoryGroups.flatMap(\.categories).first { $0.id == rule.categoryId }?.name
-                                ?? String(localized: "Uncategorized")
-                        )
-                    }
-                    .accessibilityIdentifier("bankRule.category")
                 } header: {
                     Text(String(localized: "Bank"))
                 } footer: {
-                    Text(String(localized: "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each. The default category is for expenses that neither the payee's history nor Apple Intelligence can place."))
+                    Text(String(localized: "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each."))
                 }
 
                 Section {

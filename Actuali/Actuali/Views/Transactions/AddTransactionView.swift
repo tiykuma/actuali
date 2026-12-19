@@ -50,6 +50,8 @@ struct AddTransactionView: View {
     @State private var scheduleConfirmation: String?
     @State private var userPickedCategory = false
     @State private var automaticCategoryPreview: BudgetStore.AutomaticCategoryPreview?
+    /// A category read from a photo or description, offered but not filled in.
+    @State private var givenSuggestionId: String?
     @State private var nearbyPayees: [NearbyPayee] = []
     @State private var showPayeePicker = false
     @State private var showCategoryPicker = false
@@ -96,12 +98,14 @@ struct AddTransactionView: View {
         isIncome: Bool = false,
         cleared: Bool = false,
         splitLines: [BudgetStore.SplitLineForm] = [],
+        suggestedCategoryId: String? = nil,
         saveOverride: ((BudgetStore.TransactionForm) async throws -> PendingImportApprover.SaveResult)? = nil,
         onSaved: ((String?) throws -> Void)? = nil,
         reviewRequirements: [PendingImportReviewRequirement] = [],
         onImportFromPhotos: (() -> Void)? = nil
     ) {
         self.editing = nil
+        _givenSuggestionId = State(initialValue: suggestedCategoryId)
         _splitLines = State(initialValue: splitLines)
         let purchase = PurchaseNote(notes)
         _purchase = State(initialValue: purchase)
@@ -472,16 +476,13 @@ struct AddTransactionView: View {
         }
     }
 
+    private var selectedCategory: Category? {
+        guard let id = selectedCategoryId else { return nil }
+        return budgetStore.categoryGroups.flatMap(\.categories).first { $0.id == id }
+    }
+
     private var selectedCategoryName: String {
-        guard let id = selectedCategoryId else {
-            return String(localized: AddTransactionLocalization.none, locale: locale)
-        }
-        for group in budgetStore.categoryGroups {
-            if let match = group.categories.first(where: { $0.id == id }) {
-                return match.name
-            }
-        }
-        return String(localized: AddTransactionLocalization.none, locale: locale)
+        selectedCategory?.name ?? String(localized: AddTransactionLocalization.none, locale: locale)
     }
 
     /// A button rather than a NavigationLink: the keyboard has to go down
@@ -492,13 +493,21 @@ struct AddTransactionView: View {
             showCategoryPicker = true
         } label: {
             HStack {
-                Label("Category", systemImage: "tag")
+                if let category = selectedCategory {
+                    Label {
+                        // One line: a rule can fill it in while the payee is
+                        // being typed, and a wrapping one grew the row mid-entry.
+                        Text(verbatim: CategoryIcons.nameWithoutEmoji(category.name))
+                            .lineLimit(1)
+                    } icon: {
+                        CategoryIconView(category: category, size: 28)
+                    }
+                } else {
+                    Label("Category", systemImage: "tag")
+                }
                 Spacer()
-                // One line: the name is suggested while the payee or amount
-                // is being typed, and a wrapping one grew the row mid-entry.
-                Text(selectedCategoryName)
+                Text("All")
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
@@ -507,6 +516,8 @@ struct AddTransactionView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text("Category"))
+        .accessibilityValue(Text(verbatim: selectedCategoryName))
         .accessibilityIdentifier("addTransaction.category")
     }
 
@@ -530,6 +541,16 @@ struct AddTransactionView: View {
             }
         } else if showsCategoryRow, !isSplitting {
             categoryRow
+            CategoryChoices(
+                selectedCategoryId: $selectedCategoryId,
+                isIncome: txType == .income,
+                payee: isTransfer ? "" : payeeName,
+                notes: notes,
+                givenSuggestionId: givenSuggestionId
+            ) {
+                userPickedCategory = true
+                dismissKeyboard()
+            }
             if canSplitIntoCategories {
                 Button {
                     startSplit()
@@ -1124,7 +1145,12 @@ struct AddTransactionView: View {
             let reply = try await client.complete(TransactionEntryAI.prompt(context))
             LLMUsageLog(feature: feature, provider: provider).record(reply.usage, uses: 1)
             guard !Task.isCancelled, matchingEntry, draft.budgetId == budgetStore.currentBudgetId else { return }
-            try applyDescription(TransactionEntryAI.applying(reply.text, context: context, to: draft))
+            var matched = try TransactionEntryAI.applying(reply.text, context: context, to: draft)
+            // A category the user named is theirs; one the model chose is offered.
+            let suggestion = draft.categoryId == nil ? matched.categoryId : nil
+            matched.categoryId = draft.categoryId
+            applyDescription(matched)
+            givenSuggestionId = suggestion
         } catch {
             guard !Task.isCancelled, matchingEntry else { return }
             errorMessage = String(localized: "AI matching failed. Try again or review locally.")
@@ -1142,6 +1168,7 @@ struct AddTransactionView: View {
         date = draft.date
         selectedCategoryId = draft.categoryId
         userPickedCategory = draft.categoryId != nil
+        givenSuggestionId = nil
         splitLines = draft.splitLines
     }
 
@@ -1506,6 +1533,7 @@ struct AddTransactionView: View {
         // A fresh form suggests categories from payee history again — a
         // discarded manual pick must not keep suppressing the lookup.
         userPickedCategory = false
+        givenSuggestionId = nil
         automaticCategoryPreview = nil
         saveLocationChosen = false
         homeCheck += 1

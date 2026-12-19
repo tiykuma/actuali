@@ -91,11 +91,6 @@ struct RecordSpokenTransactionIntent: AppIntent {
                 log.category = CategoryEntity(id: categories[index].id, name: categories[index].name)
             }
         }
-        if log.category == nil, !isIncome, let category = await store.pickedCategory(
-            payee: payee, notes: notes, cents: cents, accountId: account.id, date: when
-        ) {
-            log.category = CategoryEntity(id: category.id, name: category.name)
-        }
         _ = try await log.perform(using: store)
         return .result(dialog: say("Đã lưu.", "Saved."))
     }

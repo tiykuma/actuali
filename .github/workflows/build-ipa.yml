@@ -69,6 +69,10 @@ jobs:
             -only-testing:ActualiTests/CurrencyAmountFormatTests \
             -only-testing:ActualiTests/BudgetStoreSaveTransactionTests \
             -only-testing:ActualiTests/BudgetStoreConvertToTransferTests \
+            -only-testing:ActualiTests/CategoryIconTests \
+            -only-testing:ActualiTests/DailyReviewReminderTests \
+            -only-testing:ActualiTests/BudgetStoreUncategorizedTapActionTests \
+            -only-testing:ActualiTests/AddTransactionPreviewTests \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
             | xcbeautify
 

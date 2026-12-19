@@ -9,6 +9,9 @@ struct NotificationsSettingsView: View {
     @State private var creditCardDueNotificationsEnabled = CreditCardNotificationSettings().isEnabled
     @AppStorage(TransactionLogNotificationSettings.key) private var shortcutTransactionConfirmationEnabled = true
     @AppStorage(AppIconBadge.key) private var appIconBadgeEnabled = false
+    @AppStorage(DailyReviewReminder.enabledKey) private var dailyReviewEnabled = true
+    @AppStorage(DailyReviewReminder.minutesKey) private var dailyReviewMinutes = DailyReviewReminder.defaultMinutes
+    @AppStorage(DailyReviewReminder.whenEmptyKey) private var dailyReviewWhenEmpty = true
     @State private var notificationPermissionDenied = false
     @State private var badgePermissionDenied = false
 
@@ -46,8 +49,46 @@ struct NotificationsSettingsView: View {
         )
     }
 
+    private var dailyReviewTime: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(
+                    bySettingHour: dailyReviewMinutes / 60, minute: dailyReviewMinutes % 60, second: 0, of: Date()
+                ) ?? Date()
+            },
+            set: { time in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+                dailyReviewMinutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        )
+    }
+
+    private var dailyReviewSection: some View {
+        Section {
+            Toggle(String(localized: "Daily Review"), isOn: $dailyReviewEnabled)
+                .accessibilityIdentifier("notifications.dailyReview")
+            if dailyReviewEnabled {
+                DatePicker(String(localized: "Time"), selection: dailyReviewTime, displayedComponents: .hourAndMinute)
+                    .accessibilityIdentifier("notifications.dailyReviewTime")
+                Toggle(String(localized: "Remind Even When Nothing Is Waiting"), isOn: $dailyReviewWhenEmpty)
+                    .accessibilityIdentifier("notifications.dailyReviewWhenEmpty")
+            }
+        } footer: {
+            Text(String(localized: "Once a day, a reminder to give new transactions a category and add any that are missing."))
+        }
+        .onChange(of: [dailyReviewEnabled ? 1 : 0, dailyReviewMinutes, dailyReviewWhenEmpty ? 1 : 0]) {
+            Task {
+                if dailyReviewEnabled {
+                    await enableTransactionNotifications()
+                }
+                await DailyReviewReminder.update(waiting: budgetStore.uncategorizedCount)
+            }
+        }
+    }
+
     var body: some View {
         Form {
+            dailyReviewSection
             Section {
                 Toggle(String(localized: "New Transaction Alerts"), isOn: transactionNotificationsBinding)
                     .accessibilityIdentifier("notifications.newTransactionAlerts")
@@ -140,6 +181,7 @@ struct NotificationsSettingsView: View {
         let alertsWanted = transactionNotificationsEnabled
             || creditCardDueNotificationsEnabled
             || shortcutTransactionConfirmationEnabled
+            || dailyReviewEnabled
         notificationPermissionDenied = alertsWanted && settings.authorizationStatus == .denied
         // Also catches permission granted before `.badge` was requested: iOS
         // never re-prompts, so the user has to flip Badges on in Settings.

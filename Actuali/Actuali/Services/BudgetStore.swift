@@ -478,6 +478,7 @@ final class BudgetStore: ObservableObject {
             badgeWrite = Task { [previous = badgeWrite] in
                 await previous?.value
                 await AppIconBadge.update(count: count)
+                await DailyReviewReminder.update(waiting: count)
             }
         }
     }
@@ -3254,7 +3255,7 @@ final class BudgetStore: ObservableObject {
             initialValue: persistedBool("useCalculatorKeypad", default: false)
         )
         _suggestCategoryFromPayeeHistory = Published(
-            initialValue: persistedBool("suggestCategoryFromPayeeHistory", default: true)
+            initialValue: persistedBool("suggestCategoryFromPayeeHistory", default: false)
         )
         _hideBalances = Published(
             initialValue: persistedBool("hideBalances", default: false)
@@ -5739,8 +5740,7 @@ final class BudgetStore: ObservableObject {
         guard !transactions.isEmpty, let database else { return [:] }
         do {
             let prepared = try await syncClient?.prepareRules()
-            let history = suggestCategoryFromPayeeHistory
-                ? try await database.fetchCategorySuggestionHistory() : []
+            let history = try await database.fetchCategorySuggestionHistory()
             guard database === self.database else { return [:] }
             let suggestions = await CategorySuggestions.suggest(
                 for: transactions, history: history, groups: categoryGroups,

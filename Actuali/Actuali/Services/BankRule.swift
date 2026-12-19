@@ -16,8 +16,6 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
     /// Optional. Without them the payee and note are worked out from the text.
     var payeePattern = ""
     var notesPattern = ""
-    /// For expenses nothing else can place. Nil leaves them uncategorized.
-    var categoryId: String?
     /// The notification the rule was written against, kept to test changes on.
     var sample = ""
 

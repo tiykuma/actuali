@@ -161,19 +161,19 @@ struct AddTransactionFromPhotoIntent: AppIntent {
         let isForeign = SpokenTransaction.isForeign(parsed?.sourceCurrencyCode, budgetCurrency: store.currencyCode)
         let isIncome = parsed?.isIncome ?? false
         let payee = parsed?.payee ?? ""
-        let category = isIncome ? nil : await store.pickedCategory(
-            payee: payee, notes: text, cents: cents ?? 0, accountId: nil, date: parsed?.date
-        )
-        NotificationRouter.shared.pendingPrefill = TransactionPrefill(
+        var prefill = TransactionPrefill(
             accountId: nil,
             payee: payee,
             amountCents: isForeign ? nil : cents,
             budgetId: store.currentBudgetId,
             date: parsed?.date ?? Date(),
             notes: isForeign ? "\(parsed?.amount ?? 0) \(parsed?.sourceCurrencyCode ?? "")" : "",
-            categoryId: category?.id,
+            categoryId: nil,
             isIncome: isIncome
         )
+        // The whole bill says more than the payee the form will show.
+        prefill.suggestedCategoryId = await store.suggestedCategory(payee: payee, notes: text, isIncome: isIncome)?.id
+        NotificationRouter.shared.pendingPrefill = prefill
         return .result()
     }
 }

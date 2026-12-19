@@ -81,6 +81,9 @@ final class NotificationRouter: NSObject, ObservableObject, UNUserNotificationCe
     /// Wallet-automation banners, which carry a prefill or logged-marker).
     nonisolated static func route(categoryIdentifier: String,
                                   userInfo: [AnyHashable: Any]) -> Route? {
+        if categoryIdentifier == DailyReviewReminder.categoryIdentifier {
+            return .uncategorized
+        }
         guard categoryIdentifier == NewTransactionNotifier.categoryIdentifier else { return nil }
         let ids = userInfo[NewTransactionNotifier.transactionIdsKey] as? [String] ?? []
         if ids.count == 1, let id = ids.first {

@@ -15,6 +15,11 @@ struct UncategorizedTransactionsView: View {
     @State private var categorizing: Transaction?
     @State private var pickedCategoryId: String?
     @State private var editingTransaction: Transaction?
+    @State private var isSelecting = false
+    @State private var selectedIds: Set<String> = []
+    @State private var isAdding = false
+    @State private var reloadCount = 0
+    @State private var asked: Set<String> = []
 
     private var filteredTransactions: [Transaction] {
         if searchText.isEmpty {
@@ -25,46 +30,23 @@ struct UncategorizedTransactionsView: View {
     }
 
     private func transactionRow(_ transaction: Transaction, showDate: Bool) -> some View {
-        Button {
-            if budgetStore.uncategorizedTapAction.opensEditor(for: transaction) {
-                editingTransaction = transaction
-            } else {
-                pickedCategoryId = nil
-                categorizing = transaction
-            }
-        } label: {
-            VStack(alignment: .leading) {
-                // Split children keep an inert dot: their cleared state follows
-                // the parent's.
-                TransactionRow(
-                    transaction: transaction,
-                    showDate: showDate,
-                    onToggleCleared: transaction.parentId == nil ? {
-                        Task {
-                            await budgetStore.toggleCleared(transaction)
-                            await reload()
-                        }
-                    } : nil
-                )
-                if let suggestion = suggestions[transaction.id] {
-                    Label {
-                        Text("Suggested category: \(suggestion.name)")
-                    } icon: {
-                        Image(systemName: "lightbulb")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("uncategorized.suggestion.\(transaction.id)")
+        VStack(alignment: .leading, spacing: 4) {
+            rowButton(transaction, showDate: showDate)
+            if !isSelecting, let suggestion = suggestions[transaction.id] {
+                Button {
+                    Task { await assignCategory(suggestion.id, to: transaction) }
+                } label: {
+                    CategorySuggestionLabel(category: suggestion)
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("uncategorized.suggestion.\(transaction.id)")
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             // Split children only get the categorize tap: the edit form has no
             // split support, and deleting one leg would break the parent's
             // amount.
-            if transaction.parentId == nil {
+            if transaction.parentId == nil, !isSelecting {
                 Button(role: .destructive) {
                     Task {
                         await budgetStore.deleteTransaction(transaction)
@@ -81,6 +63,43 @@ struct UncategorizedTransactionsView: View {
                 .tint(.yellow)
             }
         }
+    }
+
+    private func rowButton(_ transaction: Transaction, showDate: Bool) -> some View {
+        Button {
+            if isSelecting {
+                if selectedIds.remove(transaction.id) == nil {
+                    selectedIds.insert(transaction.id)
+                }
+            } else if budgetStore.uncategorizedTapAction.opensEditor(for: transaction) {
+                editingTransaction = transaction
+            } else {
+                pickedCategoryId = nil
+                categorizing = transaction
+            }
+        } label: {
+            HStack {
+                if isSelecting {
+                    Image(systemName: selectedIds.contains(transaction.id) ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(.tint)
+                }
+                // Split children keep an inert dot: their cleared state follows
+                // the parent's.
+                TransactionRow(
+                    transaction: transaction,
+                    showDate: showDate,
+                    onToggleCleared: transaction.parentId == nil && !isSelecting ? {
+                        Task {
+                            await budgetStore.toggleCleared(transaction)
+                            await reload()
+                        }
+                    } : nil
+                )
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelecting && selectedIds.contains(transaction.id) ? .isSelected : [])
     }
 
     var body: some View {
@@ -116,7 +135,43 @@ struct UncategorizedTransactionsView: View {
         .navigationTitle("Uncategorized")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search transactions")
+        .toolbar {
+            if !transactions.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(isSelecting ? "Done" : "Select") {
+                        withAnimation { isSelecting.toggle() }
+                        selectedIds.removeAll()
+                    }
+                    .accessibilityIdentifier("uncategorized.select")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isAdding = true
+                } label: {
+                    Label("Add Transaction", systemImage: "plus")
+                }
+                .accessibilityIdentifier("uncategorized.add")
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if isSelecting {
+                TransactionBulkActionBar(
+                    transactions: filteredTransactions, selectedIds: $selectedIds, isSelecting: $isSelecting
+                )
+            }
+        }
+        .sheet(isPresented: $isAdding, onDismiss: {
+            Task { await reload() }
+        }) {
+            AddTransactionSheet()
+                .environmentObject(budgetStore)
+        }
         .task { await reload() }
+        // Bulk edits and notifications logged meanwhile change the list too.
+        .onChange(of: budgetStore.uncategorizedCount) {
+            Task { await reload() }
+        }
         .refreshable {
             await budgetStore.sync()
             await reload()
@@ -129,6 +184,7 @@ struct UncategorizedTransactionsView: View {
             }
         }
         .sheet(item: $editingTransaction, onDismiss: {
+            asked.removeAll()
             Task { await reload() }
         }) { transaction in
             AddTransactionView(editing: transaction)
@@ -139,11 +195,24 @@ struct UncategorizedTransactionsView: View {
     private func reload() async {
         transactions = await budgetStore.fetchUncategorizedTransactions()
         loaded = true
-        suggestions = [:]
+        if transactions.isEmpty {
+            isSelecting = false
+        }
+        reloadCount += 1
+        let current = reloadCount
         let rows = transactions
         let matches = await budgetStore.categorySuggestions(for: rows)
-        if transactions == rows {
-            suggestions = matches
+        guard current == reloadCount else { return }
+        suggestions.merge(matches) { $1 }
+        // The rest are worked out one by one, newest first, as the model on
+        // this device takes a moment for each. Asked once while this is open.
+        for row in rows.prefix(30) where suggestions[row.id] == nil && !asked.contains(row.id) {
+            let found = await budgetStore.suggestedCategory(
+                payee: row.payeeName ?? "", notes: row.notes ?? "", isIncome: !row.isOutflow
+            )
+            guard current == reloadCount else { return }
+            asked.insert(row.id)
+            suggestions[row.id] = found
         }
     }
 

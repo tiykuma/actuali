@@ -715,4 +715,15 @@ struct ReceiptImportTests {
         // An order nobody categorised leaves the transaction's category alone.
         #expect(ReceiptImport.updateForm(for: pending, order: tipped, lines: uncategorised).categoryId == "old")
     }
+
+    @Test func theModelsCategoriesAreOfferedNotFilledIn() {
+        let order = ReceiptOrder(payee: "Shop", date: nil, totalCents: 300, items: [
+            .init(name: "a", amountCents: 100, categoryId: "x"), .init(name: "b", amountCents: 200, categoryId: nil),
+        ])
+        var draft = ReceiptDraft(order: order, transactions: []).offeringCategories()
+        #expect(draft.lines.map(\.categoryId) == [nil, nil])
+        #expect(draft.lines.map(\.suggestedCategoryId) == ["x", nil])
+        draft.useSuggestions()
+        #expect(draft.lines.map(\.categoryId) == ["x", nil])
+    }
 }

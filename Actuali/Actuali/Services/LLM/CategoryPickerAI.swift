@@ -1,8 +1,7 @@
 import Foundation
 
-/// Picks one of the budget's own categories for a transaction logged without
-/// the app open. On this device only: these run unattended, so nothing may be
-/// sent to a provider.
+/// Suggests one of the budget's own categories for a transaction. On this
+/// device only: it runs as the user types, so nothing may be sent to a provider.
 enum CategoryPickerAI {
     /// Offered beside the categories, so a transfer to a person isn't forced into one.
     static let none = "None of these"
@@ -46,28 +45,29 @@ enum CategoryPickerAI {
 }
 
 extension BudgetStore {
-    /// A category for an expense the budget can't place by itself. Nil when
-    /// the payee's history or a rule already decides, so those keep winning.
-    /// `defaultId` is for what is left once the model has no answer either.
-    func pickedCategory(
-        payee: String, notes: String, cents: Int, accountId: String?, date: Date?, defaultId: String? = nil
-    ) async -> Category? {
-        await ensureBudgetReady()
-        guard let accountId = accountId ?? defaultAccountId, !offBudgetAccountIds.contains(accountId) else { return nil }
-        let form = TransactionForm(
-            accountId: accountId, type: .expense, amount: SplitEntryMath.amountString(fromCents: cents),
-            payeeName: payee, notes: notes, date: date ?? Date(), cleared: true
-        )
-        guard let known = try? await automaticCategoryPreview(for: form), known.resultCategoryId == nil else { return nil }
-        let categories = categoryGroups.flatMap(\.categories)
+    /// A category to offer for a transaction, never to fill in: the last one
+    /// used for its payee, or else the on-device model's pick.
+    func suggestedCategory(payee: String, notes: String, isIncome: Bool) async -> Category? {
+        let visible = categoryGroups.filter { !$0.hidden && $0.isIncome == isIncome }.flatMap(\.categories).filter { !$0.hidden }
+        let payee = payee.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !payee.isEmpty, let payeeId = existingPayee(named: payee)?.id,
+           let last = try? await databaseForLogger?.mostRecentCategoryId(forPayeeId: payeeId),
+           let category = visible.first(where: { $0.id == last }) {
+            return category
+        }
         let offered = aiCategories()
-        let description = [payee, notes].filter { !$0.isEmpty }.joined(separator: "\n")
-        guard description.contains(where: \.isLetter), AppleIntelligenceClient.unavailableReason == nil,
+        let description = [payee, PurchaseNote(notes).userText].filter { !$0.isEmpty }.joined(separator: "\n")
+        guard !isIncome, description.contains(where: \.isLetter), AppleIntelligenceClient.unavailableReason == nil,
               !offered.isEmpty, let prompt = try? CategoryPickerAI.prompt(for: description, categories: offered),
               let reply = try? await AppleIntelligenceClient().complete(prompt),
-              let id = CategoryPickerAI.decode(reply.text, categories: offered) else {
-            return categories.first { $0.id == defaultId }
-        }
-        return categories.first { $0.id == id }
+              let id = CategoryPickerAI.decode(reply.text, categories: offered) else { return nil }
+        return visible.first { $0.id == id }
+    }
+
+    /// The most used categories of late, most used first.
+    func frequentCategoryIds() async -> [String] {
+        let history = await (try? databaseForLogger?.fetchCategorySuggestionHistory()) ?? []
+        let uses = Dictionary(grouping: history.compactMap(\.categoryId)) { $0 }.mapValues(\.count)
+        return uses.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map(\.key)
     }
 }

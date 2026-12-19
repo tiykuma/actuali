@@ -343,6 +343,13 @@ struct ReceiptReviewView: View {
             if draft.wrappedValue.target != .skip {
                 let amounts = lineAmounts(of: draft.wrappedValue)
                 Section(String(localized: "Categories")) {
+                    if draft.wrappedValue.lines.contains(where: { $0.categoryId == nil && categoryName($0.suggestedCategoryId) != nil }) {
+                        Button(String(localized: "Use All Suggestions"), systemImage: "lightbulb") {
+                            draft.wrappedValue.useSuggestions()
+                            choiceCount += 1
+                        }
+                        .accessibilityIdentifier("receiptImport.useSuggestions")
+                    }
                     ForEach(draft.wrappedValue.lines.indices, id: \.self) { line in
                         lineRow(
                             draft.wrappedValue.lines[line], amountCents: amounts[line],
@@ -584,7 +591,7 @@ struct ReceiptReviewView: View {
         let pair = (drafts[index - 1].id, drafts[index].id)
         let merged = await ReceiptImport.mergedDraft(at: index, in: drafts) {
             await budgetStore.transactions(matchable: $0)
-        }
+        }.offeringCategories()
         // Matching took a moment, so the two are found again rather than
         // trusted to be where they were.
         guard let first = drafts.firstIndex(where: { $0.id == pair.0 }),
@@ -630,10 +637,15 @@ struct ReceiptReviewView: View {
                     if let name = categoryName(line.categoryId) {
                         Text(verbatim: name)
                     } else {
-                        // Made to stand out: the model wasn't sure, so this
-                        // is where the user's attention is needed.
+                        // Made to stand out: this is where the user's
+                        // attention is needed.
                         Label(String(localized: "Pick a category"), systemImage: "exclamationmark.circle.fill")
                             .foregroundStyle(.orange)
+                        if let name = categoryName(line.suggestedCategoryId) {
+                            Text("Suggested category: \(name)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     if showsItems, !line.itemNames.isEmpty {
                         Text(verbatim: line.itemNames.joined(separator: ", "))
