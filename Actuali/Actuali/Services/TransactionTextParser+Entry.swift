@@ -13,7 +13,11 @@ extension TransactionTextParser {
     }
 
     // ponytail: shortcut: English clause markers. Add localized grammars as examples become available.
-    static func draft(_ text: String, accounts: [Account], categories: [Category], budgetId: String? = nil, now: Date = Date(), payees: [Payee] = []) -> TransactionPrefill {
+    static func draft(_ text: String, accounts: [Account], categories: [Category], budgetId: String? = nil, now: Date = Date(), payees: [Payee] = [], notes: String? = nil) -> TransactionPrefill {
+        // `notes` is set on the rewritten text, so it isn't rewritten again.
+        if notes == nil, text.count <= 2000, let entry = VietnameseText.englishEntry(text, accounts: accounts.filter { !$0.closed }.map(\.name)) {
+            return draft(entry.text, accounts: accounts, categories: categories, budgetId: budgetId, now: now, payees: payees, notes: entry.item)
+        }
         func clean(_ value: some StringProtocol) -> String {
             String(value).trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;:.")))
         }
@@ -108,7 +112,7 @@ extension TransactionTextParser {
         let payee = clean(input).replacing(/(?i)^(?:(?:i|spent|paid|received|refund|income|at|to|from|of)\b\s*)+/, with: "")
         let known = match(payee, in: payees.filter { !$0.tombstone && $0.transferAccountId == nil }, named: \.name)
         var draft = TransactionPrefill(accountId: accountId, payee: known?.name ?? payee,
-                                       amountCents: total, budgetId: budgetId, date: date, categoryId: categoryId, isIncome: income)
+                                       amountCents: total, budgetId: budgetId, date: date, notes: notes ?? "", categoryId: categoryId, isIncome: income)
         draft.splitLines = lines
         return draft
     }

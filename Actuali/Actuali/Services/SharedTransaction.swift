@@ -33,6 +33,9 @@ enum SharedTransaction {
     static func parse(_ text: String) async throws -> ParsedMessage {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { throw Unreadable() }
+        if let receipt = VietnameseReceipt.parse(body) {
+            return receipt
+        }
 
         // Vision can put the price on the line following its label.
         let labels = body.matches(of: /(?i)\b(?:amount paid|total paid|paid today|amount charged)\b\s*[:=-]?\s*([^\r\n]+)/)

@@ -1,0 +1,102 @@
+import AppIntents
+import Foundation
+
+/// The action Siri AI calls. Siri turns free speech into these fields, so the
+/// descriptions are instructions to its model: they are what makes "50k",
+/// "1tr2" and a mid-sentence correction come out right.
+struct RecordSpokenTransactionIntent: AppIntent {
+    static let title: LocalizedStringResource = "Record Expense or Income"
+    static let description = IntentDescription(
+        "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money.",
+        categoryName: "Transactions"
+    )
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Amount", description: "The total as a plain number, without separators or currency. In Vietnamese, k, nghìn and ngàn mean thousand, tr, triệu and củ mean million, chục means ten thousand when talking about money, and rưỡi adds half a unit. Examples: 50k is 50000, năm chục is 50000, 1tr2 is 1200000, 2 triệu rưỡi is 2500000. If the user corrects themselves, use only the final amount.")
+    var amount: Double
+
+    @Parameter(title: "Payee", description: "The shop or person paid, or who the money came from. If nobody is named, use a short description of what it was for, in the user's words, such as ăn trưa or tiền điện.")
+    var payee: String
+
+    @Parameter(title: "Account", description: "The account, bank, e-wallet or cash it was paid with or received into, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess.")
+    var accountName: String?
+
+    @Parameter(title: "Category", description: "The budget category, only if the user names one. Leave empty otherwise.")
+    var categoryName: String?
+
+    @Parameter(title: "Notes", description: "What was bought, if the payee is a shop and the user said it. Leave empty otherwise.")
+    var notes: String?
+
+    @Parameter(title: "Date", description: "The day it happened, if the user says one, such as yesterday or hôm qua. Leave empty for today.")
+    var date: Date?
+
+    @Parameter(title: "Is Income", description: "True only if the user received money. False for anything they paid or spent.", default: false)
+    var isIncome: Bool
+
+    @Parameter(title: "Currency", description: "Three-letter currency code, only if the user clearly says a currency, such as USD for dollars or đô. Leave empty otherwise.")
+    var currency: String?
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let vietnamese = Locale.preferredLanguages.first?.hasPrefix("vi") ?? false
+        func say(_ vi: String, _ en: String) -> IntentDialog {
+            IntentDialog(stringLiteral: vietnamese ? vi : en)
+        }
+        let store = BudgetStore.shared
+        await store.ensureBudgetReady()
+        guard let budgetId = store.currentBudgetId else { throw LogTransactionError.noBudgetLoaded }
+        guard amount.isFinite, amount > 0, let cents = Transaction.cents(fromDollars: amount) else {
+            throw $amount.needsValueError(say("Số tiền là bao nhiêu?", "How much was it?"))
+        }
+        if SpokenTransaction.isForeign(currency, budgetCurrency: store.currencyCode) {
+            // Refused rather than asked again: the answer would arrive with the
+            // same currency still filled in.
+            return .result(dialog: say(
+                "Chưa lưu. Ngân sách này không dùng loại tiền đó, hãy nói lại số tiền đã quy đổi.",
+                "Not saved. This budget uses another currency, so say it again with the converted amount."
+            ))
+        }
+
+        let accountId: String? = if let accountName, !accountName.isEmpty {
+            await store.resolveAccountId(hint: SpokenTransaction.accountHint(accountName))
+        } else {
+            store.defaultAccountId(for: budgetId)
+        }
+        guard let account = await store.accountsForIntent(in: budgetId).first(where: { $0.id == accountId && !$0.closed }) else {
+            throw $accountName.needsValueError(say("Bạn trả bằng tài khoản nào?", "Which account was it?"))
+        }
+
+        let when = date ?? Date()
+        let text = CurrencyAmountFormat.string(
+            cents: cents, currencyCode: store.currencyCode,
+            narrowSymbol: store.useNarrowCurrencySymbol, numberFormat: store.numberFormat
+        )
+        // Speech is misheard sometimes, so nothing is saved unheard.
+        try await requestConfirmation(dialog: IntentDialog(stringLiteral: SpokenTransaction.question(
+            amount: text, payee: payee, account: account.name, isIncome: isIncome, date: when, vietnamese: vietnamese
+        )))
+
+        var log = LogTransactionIntent(showConfirmation: true)
+        log.account = AccountEntity(id: account.id, name: account.name)
+        log.amount = "\(cents / 100).\(String(format: "%02d", cents % 100))"
+        log.payee = payee
+        log.notes = notes ?? ""
+        log.date = when
+        log.isIncome = isIncome
+        if let categoryName {
+            let categories = await store.categoriesForIntent(in: budgetId).filter { !$0.hidden }
+            if let index = SpokenTransaction.match(categoryName, in: categories.map(\.name)) {
+                log.category = CategoryEntity(id: categories[index].id, name: categories[index].name)
+            }
+        }
+        _ = try await log.perform(using: store)
+        return .result(dialog: say("Đã lưu.", "Saved."))
+    }
+}
+
+// Siri AI's developer preview. The build sets the flag when its SDK has the API
+// (iOS 27.3); without it this is an ordinary Shortcuts action.
+#if SIRI_AI_PREVIEW
+@available(iOS 27.3, *)
+extension RecordSpokenTransactionIntent: ToolIntent {}
+#endif

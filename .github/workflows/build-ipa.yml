@@ -1,0 +1,101 @@
+# Builds an unsigned IPA you sign and install yourself. Run it by hand from the
+# Actions tab; the IPA is attached to the finished run.
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: Bundle ID (keep it different from the App Store app to have both)
+        default: personal.actuali.vi
+      display_name:
+        description: Name under the icon, and what you call the app when talking to Siri
+        default: Chi Tiêu
+      run_tests:
+        description: Run the Vietnamese capture tests first
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      BUNDLE_ID: ${{ inputs.bundle_id }}
+      DISPLAY_NAME: ${{ inputs.display_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Siri AI tools need the iOS 27.3 SDK, which images gain and lose while
+      # it's new. Without it the app still builds, minus that one feature.
+      - name: Pick Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27.3*.app 2>/dev/null | sort | tail -1)
+          sudo xcode-select -s "${XCODE:-/Applications/Xcode_27.2.app}"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          if [ "$(printf '27.3\n%s\n' "$SDK" | sort -V | head -1)" = 27.3 ]; then
+            echo 'SIRI_FLAG=SIRI_AI_PREVIEW' >> "$GITHUB_ENV"
+            echo "::notice::iOS $SDK SDK: Siri AI included"
+          else
+            echo "::warning::iOS $SDK SDK: built WITHOUT Siri AI (needs 27.3)"
+          fi
+
+      - name: Test
+        if: inputs.run_tests
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -project Actuali/Actuali.xcodeproj -scheme Actuali \
+            -destination "platform=iOS Simulator,id=$SIM" \
+            -only-testing:ActualiTests/VietnameseCaptureTests \
+            -only-testing:ActualiTests/SpokenTransactionTests \
+            -only-testing:ActualiTests/TransactionEntryTests \
+            -only-testing:ActualiTests/SharedTransactionTests \
+            | xcbeautify --quiet
+
+      - name: Set name and bundle ID
+        run: |
+          [[ "$BUNDLE_ID" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "::error::Invalid bundle ID"; exit 1; }
+          sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = com\.mfazz\.ActualiOS/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID/; s/group\.com\.mfazz\.ActualiOS/group.$BUNDLE_ID/" Actuali/Actuali.xcodeproj/project.pbxproj
+          python3 - <<'PY'
+          import os, json, pathlib
+          p = pathlib.Path("Actuali/Actuali.xcodeproj/project.pbxproj")
+          name = json.dumps(os.environ["DISPLAY_NAME"], ensure_ascii=False)
+          p.write_text(p.read_text().replace("INFOPLIST_KEY_CFBundleDisplayName = Actuali;", f"INFOPLIST_KEY_CFBundleDisplayName = {name};"))
+          PY
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project Actuali/Actuali.xcodeproj -scheme Actuali \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="\$(inherited) $SIRI_FLAG" \
+            | xcbeautify --quiet
+
+      - name: Package
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          [ -n "$APP" ]
+          # Widgets need an app group and Wallet delivery an entitlement only
+          # Apple grants; without them they'd stop the app from installing.
+          rm -rf "$APP/PlugIns" "$APP/Extensions"
+          # Shortcuts and Siri find actions through this file only.
+          ACTIONS="$APP/Metadata.appintents/extract.actionsdata"
+          for intent in LogBankNotificationIntent LogDescribedTransactionIntent RecordSpokenTransactionIntent; do
+            grep -q "$intent" "$ACTIONS" || { echo "::error::$intent missing from the app's actions"; exit 1; }
+          done
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry Actuali-VI-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Actuali-VI-unsigned
+          path: Actuali-VI-unsigned.ipa
+          if-no-files-found: error

@@ -16863,6 +16863,282 @@
         }
       }
     },
+    "Log bank notification \\(\\.$text) to \\(\\.$account)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bankbenachrichtigung \\(\\.$text) auf \\(\\.$account) erfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log bank notification \\(\\.$text) to \\(\\.$account)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar la notificación bancaria \\(\\.$text) en \\(\\.$account)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer la notification bancaire \\(\\.$text) sur \\(\\.$account)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra la notifica bancaria \\(\\.$text) su \\(\\.$account)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bankmelding \\(\\.$text) vastleggen op \\(\\.$account)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar a notificação do banco \\(\\.$text) em \\(\\.$account)"
+          }
+        }
+      }
+    },
+    "Log Bank Notification" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bankbenachrichtigung erfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log Bank Notification"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar notificación bancaria"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer une notification bancaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra notifica bancaria"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bankmelding vastleggen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar notificação do banco"
+          }
+        }
+      }
+    },
+    "Log a completed payment or transfer from the text of a Vietnamese bank or e-wallet notification. Codes, offers and failed payments are ignored." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasst eine abgeschlossene Zahlung oder Überweisung aus dem Text einer vietnamesischen Bank- oder E-Wallet-Benachrichtigung. Codes, Angebote und fehlgeschlagene Zahlungen werden ignoriert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a completed payment or transfer from the text of a Vietnamese bank or e-wallet notification. Codes, offers and failed payments are ignored."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra un pago o una transferencia completados a partir del texto de una notificación de un banco o monedero vietnamita. Se ignoran los códigos, las ofertas y los pagos fallidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistre un paiement ou un virement effectué à partir du texte d’une notification de banque ou de portefeuille vietnamien. Les codes, offres et paiements échoués sont ignorés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra un pagamento o un bonifico completato dal testo di una notifica di una banca o di un portafoglio vietnamita. Codici, offerte e pagamenti non riusciti vengono ignorati."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg een voltooide betaling of overschrijving vast uit de tekst van een melding van een Vietnamese bank of e-wallet. Codes, aanbiedingen en mislukte betalingen worden genegeerd."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra um pagamento ou uma transferência concluída a partir do texto de uma notificação de banco ou carteira digital vietnamita. Códigos, ofertas e pagamentos com falha são ignorados."
+          }
+        }
+      }
+    },
+    "Notification Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungstext"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notification Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto de la notificación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte de la notification"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testo della notifica"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldingstekst"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto da notificação"
+          }
+        }
+      }
+    },
+    "Log Described Transaction" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschriebene Transaktion erfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log Described Transaction"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar transacción descrita"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer la transaction décrite"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra transazione descritta"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreven transactie vastleggen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar transação descrita"
+          }
+        }
+      }
+    },
+    "Log a spoken or typed transaction in English or Vietnamese without opening the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasst eine gesprochene oder getippte Transaktion auf Englisch oder Vietnamesisch, ohne die App zu öffnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a spoken or typed transaction in English or Vietnamese without opening the app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra una transacción dictada o escrita en inglés o vietnamita sin abrir la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistre une transaction dictée ou saisie en anglais ou en vietnamien sans ouvrir l’app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra una transazione dettata o scritta in inglese o vietnamita senza aprire l’app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg een gesproken of getypte transactie in het Engels of Vietnamees vast zonder de app te openen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra uma transação falada ou digitada em inglês ou vietnamita sem abrir o app."
+          }
+        }
+      }
+    },
     "Describe Transaction" : {
       "localizations" : {
         "de" : {
