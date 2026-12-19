@@ -134,3 +134,46 @@ struct ImportTransactionScreenshotIntent: AppIntent {
         return .result(dialog: ParseAndQueueTransactionIntent.dialog(for: pending))
     }
 }
+
+/// Reads a photo of a bill or a payment screenshot and opens the full form
+/// filled in, so everything can be corrected before it is saved. The silent
+/// twin above queues it for later instead.
+struct AddTransactionFromPhotoIntent: AppIntent {
+    static let title: LocalizedStringResource = "Add Transaction from Photo"
+    static let description = IntentDescription(
+        LocalizedStringResource("Read a bill or payment screenshot on this device, then open it in Actuali to check and save."),
+        categoryName: LocalizedStringResource("Transactions")
+    )
+    static let openAppWhenRun = true
+
+    @Parameter(title: LocalizedStringResource("Photo"), supportedContentTypes: [.image])
+    var photo: IntentFile
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let text = try await SharedTransaction.recognize(photo.data)
+        let store = BudgetStore.shared
+        await store.ensureBudgetReady()
+        // A bill with no readable total still opens the form: typing the
+        // amount beats starting over.
+        let parsed = try? await SharedTransaction.parse(text)
+        let cents = parsed?.amount.flatMap { Transaction.cents(fromDollars: $0) }
+        let isForeign = SpokenTransaction.isForeign(parsed?.sourceCurrencyCode, budgetCurrency: store.currencyCode)
+        let isIncome = parsed?.isIncome ?? false
+        let payee = parsed?.payee ?? ""
+        let category = isIncome ? nil : await store.pickedCategory(
+            payee: payee, notes: text, cents: cents ?? 0, accountId: nil, date: parsed?.date
+        )
+        NotificationRouter.shared.pendingPrefill = TransactionPrefill(
+            accountId: nil,
+            payee: payee,
+            amountCents: isForeign ? nil : cents,
+            budgetId: store.currentBudgetId,
+            date: parsed?.date ?? Date(),
+            notes: isForeign ? "\(parsed?.amount ?? 0) \(parsed?.sourceCurrencyCode ?? "")" : "",
+            categoryId: category?.id,
+            isIncome: isIncome
+        )
+        return .result()
+    }
+}

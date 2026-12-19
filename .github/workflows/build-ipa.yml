@@ -12,7 +12,7 @@ on:
         description: Name under the icon, and what you call the app when talking to Siri
         default: Chi Tiêu
       run_tests:
-        description: Run the Vietnamese capture tests first
+        description: Run the tests alongside
         type: boolean
         default: true
 
@@ -20,6 +20,53 @@ permissions:
   contents: read
 
 jobs:
+  # Beside the build, not before it: the IPA is ready sooner, and a failure
+  # here still turns the run red.
+  test:
+    if: inputs.run_tests
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Siri AI tools need the iOS 27.3 SDK, which images gain and lose while
+      # it's new. Without it the app still builds, minus that one feature.
+      - name: Pick Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27.3*.app 2>/dev/null | sort | tail -1)
+          sudo xcode-select -s "${XCODE:-/Applications/Xcode_27.2.app}"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          if [ "$(printf '27.3\n%s\n' "$SDK" | sort -V | head -1)" = 27.3 ]; then
+            echo 'SIRI_FLAG=SIRI_AI_PREVIEW' >> "$GITHUB_ENV"
+            echo "::notice::iOS $SDK SDK: Siri AI included"
+          else
+            echo "::warning::iOS $SDK SDK: built WITHOUT Siri AI (needs 27.3)"
+          fi
+
+      - name: Test
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -project Actuali/Actuali.xcodeproj -scheme Actuali \
+            -destination "platform=iOS Simulator,id=$SIM" \
+            -only-testing:ActualiTests/VietnameseCaptureTests \
+            -only-testing:ActualiTests/SpokenTransactionTests \
+            -only-testing:ActualiTests/TransactionEntryTests \
+            -only-testing:ActualiTests/SharedTransactionTests \
+            -only-testing:ActualiTests/AmountInputFieldTests \
+            -only-testing:ActualiTests/ReceiptPromptTests \
+            -only-testing:ActualiTests/PromptTextTests \
+            -only-testing:ActualiTests/LLMClientTests \
+            -only-testing:ActualiTests/ReceiptImportTests \
+            -only-testing:ActualiTests/BudgetStoreReceiptImportTests \
+            -only-testing:ActualiTests/PendingImportApproverTests \
+            -only-testing:ActualiTests/LogTransactionIntentTests \
+            -only-testing:ActualiTests/TransactionLoggerSyncOutcomeTests \
+            -only-testing:ActualiTests/CurrencyAmountFormatTests \
+            | xcbeautify --quiet
+
   ipa:
     runs-on: xcode-27
     timeout-minutes: 90
@@ -45,19 +92,6 @@ jobs:
           else
             echo "::warning::iOS $SDK SDK: built WITHOUT Siri AI (needs 27.3)"
           fi
-
-      - name: Test
-        if: inputs.run_tests
-        run: |
-          set -o pipefail
-          SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcodebuild test -project Actuali/Actuali.xcodeproj -scheme Actuali \
-            -destination "platform=iOS Simulator,id=$SIM" \
-            -only-testing:ActualiTests/VietnameseCaptureTests \
-            -only-testing:ActualiTests/SpokenTransactionTests \
-            -only-testing:ActualiTests/TransactionEntryTests \
-            -only-testing:ActualiTests/SharedTransactionTests \
-            | xcbeautify --quiet
 
       - name: Set name and bundle ID
         run: |

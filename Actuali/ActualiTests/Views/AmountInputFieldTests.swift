@@ -152,6 +152,41 @@ struct AmountInputFieldTests {
         #expect(box.value == "0.07")
     }
 
+    /// Đồng have no cents: the keypad types 000, a decimal point does nothing,
+    /// and a division rounds to whole đồng.
+    @Test func wholeUnitCurrencyHasNoDecimals() throws {
+        let (coordinator, textField, box) = makeField(initial: "5000.00")
+        coordinator.wholeUnitsOnly = true
+        coordinator.numberFormat = .dotComma
+        coordinator.sync(fromDisplay: "5000.00")
+        coordinator.textFieldDidEndEditing(textField)
+        #expect(textField.text == "5.000")
+        #expect(box.value == "5000")
+
+        for calculator in [true, false] {
+            coordinator.parent.configureKeyboard(
+                for: textField, coordinator: coordinator, useCalculatorKeypad: calculator, decimalSeparator: ","
+            )
+            let keypad = try #require(textField.inputView)
+            #expect(button(withIdentifier: "amountKeypad.key.decimal", in: keypad) == nil)
+            coordinator.sync(fromDisplay: "")
+            textField.text = ""
+            press("5", on: keypad)
+            press("000", on: keypad)
+            #expect(textField.text == "5.000")
+            #expect(box.value == "5000")
+        }
+
+        type(",5", into: coordinator, textField)
+        #expect(box.value == "50005")
+        coordinator.sync(fromDisplay: "100000")
+        coordinator.pushOperator(.divide)
+        type("3", into: coordinator, textField)
+        coordinator.textFieldDidEndEditing(textField)
+        #expect(box.value == "33333")
+        #expect(textField.text == "33.333")
+    }
+
     /// While the caller's sign can't flip (a transfer with no partner, say),
     /// the keypad's ± goes dead with it, and comes back when it can.
     @Test func keypadSignFollowsTheCallersSignState() {

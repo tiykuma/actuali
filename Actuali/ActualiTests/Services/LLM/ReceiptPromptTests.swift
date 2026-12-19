@@ -21,8 +21,8 @@ struct ReceiptPromptTests {
     @Test func decodesOrdersIntoCentsAndDayIntegers() throws {
         let reply = """
         {"orders":[{"payee":" Amazon ","date":"2026-12-05","total":42.18,"images":[2,3,0],"items":[
-          {"name":"Olive oil","amount":12.99,"category_id":"cat-food"},
-          {"name":"Dish soap","amount":25.5,"category_id":"cat-home"}]}]}
+          {"name":"Olive oil","amount":12.99,"category":"Everyday: Groceries"},
+          {"name":"Dish soap","amount":25.5,"category":"Everyday: Household"}]}]}
         """
 
         let orders = try ReceiptPrompt.decode(reply, categories: categories)
@@ -57,11 +57,11 @@ struct ReceiptPromptTests {
 
     /// Not every model enforces the schema's enum, and an invented category
     /// must not reach the budget.
-    @Test(arguments: ["", "cat-invented"])
-    func aCategoryThatWasNotOfferedBecomesNil(_ categoryId: String) throws {
+    @Test(arguments: ["", "Invented", "cat-food"])
+    func aCategoryThatWasNotOfferedBecomesNil(_ category: String) throws {
         let reply = """
         {"orders":[{"payee":"Shop","date":"2026-01-02","total":1,"items":[
-          {"name":"Thing","amount":1,"category_id":"\(categoryId)"}]}]}
+          {"name":"Thing","amount":1,"category":"\(category)"}]}]}
         """
 
         let orders = try ReceiptPrompt.decode(reply, categories: categories)
@@ -89,7 +89,7 @@ struct ReceiptPromptTests {
     /// untrustworthy, rather than an order of a trillion.
     @Test(arguments: [
         #"{"orders":[{"payee":"Shop","date":"","total":4006381333931.0,"items":[]}]}"#,
-        #"{"orders":[{"payee":"Shop","date":"","total":12.5,"items":[{"name":"Code","amount":1e15,"category_id":""}]}]}"#,
+        #"{"orders":[{"payee":"Shop","date":"","total":12.5,"items":[{"name":"Code","amount":1e15,"category":""}]}]}"#,
     ])
     func anAmountNoReceiptCouldShowIsAnInvalidReply(_ reply: String) {
         #expect(throws: LLMError.invalidResponse) {
@@ -97,25 +97,25 @@ struct ReceiptPromptTests {
         }
     }
 
-    @Test func schemaLimitsCategoriesToTheOfferedIdsPlusNone() throws {
+    @Test func schemaLimitsCategoriesToTheOfferedNamesPlusNone() throws {
         let schema = ReceiptPrompt.schema(categories: categories)
 
         let orders = try #require((schema["properties"] as? [String: Any])?["orders"] as? [String: Any])
         let order = try #require(orders["items"] as? [String: Any])
         let items = try #require((order["properties"] as? [String: Any])?["items"] as? [String: Any])
         let item = try #require(items["items"] as? [String: Any])
-        let categoryId = try #require((item["properties"] as? [String: Any])?["category_id"] as? [String: Any])
+        let category = try #require((item["properties"] as? [String: Any])?["category"] as? [String: Any])
 
-        #expect(categoryId["enum"] as? [String] == ["cat-food", "cat-home", ""])
-        #expect(item["required"] as? [String] == ["amount", "category_id", "name"])
+        #expect(category["enum"] as? [String] == ["Everyday: Groceries", "Everyday: Household", ""])
+        #expect(item["required"] as? [String] == ["amount", "category", "name"])
         #expect(item["additionalProperties"] as? Bool == false)
         #expect(order["required"] as? [String] == ["date", "images", "items", "payee", "tip", "total"])
     }
 
-    @Test func userTextListsEveryCategoryWithItsId() {
+    @Test func userTextListsEveryCategoryByNameWithoutItsId() {
         let text = ReceiptPrompt.userText(categories: categories)
 
-        #expect(text.contains("cat-food: Everyday: Groceries"))
-        #expect(text.contains("cat-home: Everyday: Household"))
+        #expect(text.contains("Everyday: Groceries\nEveryday: Household"))
+        #expect(!text.contains("cat-"))
     }
 }

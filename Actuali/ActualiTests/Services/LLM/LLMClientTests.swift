@@ -20,7 +20,7 @@ private let images = [
     AIImage(data: Data("first".utf8), mediaType: "image/jpeg"),
     AIImage(data: Data("second".utf8), mediaType: "image/png"),
 ]
-private let ordersJSON = #"{"orders":[{"payee":"Amazon","date":"2026-12-05","total":12.99,"items":[{"name":"Olive oil","amount":12.99,"category_id":"cat-food"}]}]}"#
+private let ordersJSON = #"{"orders":[{"payee":"Amazon","date":"2026-12-05","total":12.99,"items":[{"name":"Olive oil","amount":12.99,"category":"Everyday: Groceries"}]}]}"#
 private let expectedOrders = [ReceiptOrder(
     payee: "Amazon",
     date: 20_261_205,

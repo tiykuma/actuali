@@ -15,8 +15,8 @@ struct RecordSpokenTransactionIntent: AppIntent {
     @Parameter(title: "Amount", description: "The total as a plain number, without separators or currency. In Vietnamese, k, nghìn and ngàn mean thousand, tr, triệu and củ mean million, chục means ten thousand when talking about money, and rưỡi adds half a unit. Examples: 50k is 50000, năm chục is 50000, 1tr2 is 1200000, 2 triệu rưỡi is 2500000. If the user corrects themselves, use only the final amount.")
     var amount: Double
 
-    @Parameter(title: "Payee", description: "The shop or person paid, or who the money came from. If nobody is named, use a short description of what it was for, in the user's words, such as ăn trưa or tiền điện.")
-    var payee: String
+    @Parameter(title: "Payee", description: "The shop or person paid, or who the money came from. Leave empty if nobody is named, and never ask for it.")
+    var payee: String?
 
     @Parameter(title: "Account", description: "The account, bank, e-wallet or cash it was paid with or received into, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess.")
     var accountName: String?
@@ -24,7 +24,7 @@ struct RecordSpokenTransactionIntent: AppIntent {
     @Parameter(title: "Category", description: "The budget category, only if the user names one. Leave empty otherwise.")
     var categoryName: String?
 
-    @Parameter(title: "Notes", description: "What was bought, if the payee is a shop and the user said it. Leave empty otherwise.")
+    @Parameter(title: "Notes", description: "What it was for, in the user's words, such as ăn trưa or tiền điện. Leave empty if they didn't say.")
     var notes: String?
 
     @Parameter(title: "Date", description: "The day it happened, if the user says one, such as yesterday or hôm qua. Leave empty for today.")
@@ -67,20 +67,22 @@ struct RecordSpokenTransactionIntent: AppIntent {
         }
 
         let when = date ?? Date()
+        let payee = payee ?? ""
+        let notes = notes ?? ""
         let text = CurrencyAmountFormat.string(
             cents: cents, currencyCode: store.currencyCode,
             narrowSymbol: store.useNarrowCurrencySymbol, numberFormat: store.numberFormat
         )
         // Speech is misheard sometimes, so nothing is saved unheard.
         try await requestConfirmation(dialog: IntentDialog(stringLiteral: SpokenTransaction.question(
-            amount: text, payee: payee, account: account.name, isIncome: isIncome, date: when, vietnamese: vietnamese
+            amount: text, payee: payee.isEmpty ? notes : payee, account: account.name, isIncome: isIncome, date: when, vietnamese: vietnamese
         )))
 
         var log = LogTransactionIntent(showConfirmation: true)
         log.account = AccountEntity(id: account.id, name: account.name)
         log.amount = "\(cents / 100).\(String(format: "%02d", cents % 100))"
         log.payee = payee
-        log.notes = notes ?? ""
+        log.notes = notes
         log.date = when
         log.isIncome = isIncome
         if let categoryName {
@@ -88,6 +90,11 @@ struct RecordSpokenTransactionIntent: AppIntent {
             if let index = SpokenTransaction.match(categoryName, in: categories.map(\.name)) {
                 log.category = CategoryEntity(id: categories[index].id, name: categories[index].name)
             }
+        }
+        if log.category == nil, !isIncome, let category = await store.pickedCategory(
+            payee: payee, notes: notes, cents: cents, accountId: account.id, date: when
+        ) {
+            log.category = CategoryEntity(id: category.id, name: category.name)
         }
         _ = try await log.perform(using: store)
         return .result(dialog: say("Đã lưu.", "Saved."))

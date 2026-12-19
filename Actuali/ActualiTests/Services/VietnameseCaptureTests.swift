@@ -97,4 +97,29 @@ struct VietnameseCaptureTests {
         #expect(parsed.payee == "TRAN THI LAN")
         #expect(!parsed.isIncome)
     }
+
+    // MARK: - Categories and whole đồng
+
+    private let offered = [AICategory(id: "a1", name: "Sinh hoạt: Ăn uống"), AICategory(id: "b2", name: "Sinh hoạt: Đi lại")]
+
+    @Test func aPickedCategoryIsOneTheBudgetHas() throws {
+        let prompt = try CategoryPickerAI.prompt(for: "Grab", categories: offered)
+        #expect(prompt.text.contains("Sinh hoạt: Đi lại"))
+        #expect(!prompt.text.contains("b2"))
+        #expect(CategoryPickerAI.decode(#"{"category":"Sinh hoạt: Đi lại"}"#, categories: offered) == "b2")
+        #expect(CategoryPickerAI.decode(#"{"category":"Invented"}"#, categories: offered) == nil)
+        #expect(CategoryPickerAI.decode(#"{"category":"None of these"}"#, categories: offered) == nil)
+        #expect(CategoryPickerAI.decode("", categories: offered) == nil)
+    }
+
+    @Test func receiptLinesStayInWholeDong() async {
+        let order = ReceiptOrder(payee: "", date: nil, totalCents: 10_000_000, items: ["a", "b", "c"].map {
+            ReceiptItem(name: $0, amountCents: 1_000_000, categoryId: nil)
+        })
+        let drafts = await ReceiptImport.drafts(for: [order], accountId: "cash", unit: 100) { _ in [] }
+        #expect(drafts.first?.newAccountId == "cash")
+        let amounts = drafts.first?.lines.map(\.amountCents) ?? []
+        #expect(amounts.reduce(0, +) == 10_000_000)
+        #expect(amounts.allSatisfy { $0.isMultiple(of: 100) })
+    }
 }

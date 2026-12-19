@@ -146,11 +146,11 @@ struct PromptTextTests {
         #expect(ReceiptPrompt.userText(categories: categories) == """
         Extract the orders shown in the attached images.
 
-        ## Categories (id: name)
-        cat-food: Everyday: Groceries
-        cat-home: Everyday: Household
+        ## Categories
+        Everyday: Groceries
+        Everyday: Household
         """)
         #expect(ReceiptPrompt.userText(categories: [])
-            == "Extract the orders shown in the attached images. There are no categories: use an empty string for every category id.")
+            == "Extract the orders shown in the attached images. There are no categories: use an empty string for every category.")
     }
 }

@@ -92,7 +92,8 @@ final class TransactionLogger {
         let normalized = MerchantNormalizer.normalize(rawMerchant)
         let payeeName = normalized.isEmpty ? rawMerchant : normalized
         let payees = try await database.fetchPayees()
-        let payee = payees.first { $0.name.lowercased() == payeeName.lowercased() }
+        // A payee is optional: without one, none is created or matched.
+        let payee = payeeName.isEmpty ? nil : payees.first { $0.name.lowercased() == payeeName.lowercased() }
 
         let pinnedCategoryId: String? = if let explicitCategoryId {
             try await database.fetchCategoryGroups().flatMap(\.categories)
@@ -116,7 +117,7 @@ final class TransactionLogger {
             date: Transaction.yyyymmdd(from: date),
             amount: amountCents,
             payeeId: payee?.id,
-            payeeName: payee?.name ?? payeeName,
+            payeeName: payee?.name ?? (payeeName.isEmpty ? nil : payeeName),
             categoryId: categoryId,
             categoryName: nil,
             notes: notes,
@@ -127,7 +128,7 @@ final class TransactionLogger {
             parentId: nil,
             tombstone: false,
             sortOrder: nil,
-            importedPayee: importedPayee
+            importedPayee: importedPayee.isEmpty ? nil : importedPayee
         )
         transaction.financialId = financialId
 

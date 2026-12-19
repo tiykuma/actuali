@@ -16,8 +16,9 @@ struct LogBankNotificationIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Notification Text"))
     var text: String
 
+    /// Empty means the Default Account in Settings.
     @Parameter(title: LocalizedStringResource("Account"))
-    var account: AccountEntity
+    var account: AccountEntity?
 
     static var parameterSummary: some ParameterSummary {
         Summary("Log bank notification \(\.$text) to \(\.$account)")
@@ -26,16 +27,21 @@ struct LogBankNotificationIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         guard let found = BankNotificationParser.parse(text) else { return .result() }
-        let key = "\(account.id)|\(text)"
+        let key = "\(account?.id ?? "")|\(text)"
         guard RecentNotifications.claim(key) else { return .result() }
 
         var log = LogTransactionIntent()
         log.account = account
         log.amount = String(found.amount)
-        log.payee = found.payee.isEmpty ? String(localized: "Unknown payee") : found.payee
+        log.payee = found.payee
         log.notes = found.memo
         log.date = found.date
         log.isIncome = found.isIncome
+        if !found.isIncome, let category = await BudgetStore.shared.pickedCategory(
+            payee: found.payee, notes: found.memo, cents: found.amount * 100, accountId: account?.id, date: found.date
+        ) {
+            log.category = CategoryEntity(id: category.id, name: category.name)
+        }
         do {
             _ = try await log.perform(using: .shared)
         } catch {
@@ -73,10 +79,17 @@ struct LogDescribedTransactionIntent: AppIntent {
         log.cardHint = store.accounts.first { $0.id == draft.accountId }?.name ?? ""
         // Two decimals, so the parser can't read the dot as grouping.
         log.amount = "\(cents / 100).\(String(format: "%02d", cents % 100))"
-        log.payee = draft.payee.isEmpty ? String(localized: "Unknown payee") : draft.payee
+        log.payee = draft.payee
         log.notes = draft.notes
         log.date = draft.date
         log.isIncome = draft.isIncome
+        if let category = store.categoryGroups.flatMap(\.categories).first(where: { $0.id == draft.categoryId }) {
+            log.category = CategoryEntity(id: category.id, name: category.name)
+        } else if !draft.isIncome, let category = await store.pickedCategory(
+            payee: draft.payee, notes: draft.notes, cents: cents, accountId: draft.accountId, date: draft.date
+        ) {
+            log.category = CategoryEntity(id: category.id, name: category.name)
+        }
         return try await log.perform(using: store)
     }
 }

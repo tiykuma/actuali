@@ -24,7 +24,7 @@ struct LogTransactionIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Amount"))
     var amount: String
 
-    @Parameter(title: LocalizedStringResource("Payee"))
+    @Parameter(title: LocalizedStringResource("Payee"), default: "")
     var payee: String
 
     @Parameter(title: LocalizedStringResource("Notes"), default: "")

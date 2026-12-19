@@ -54,6 +54,9 @@ struct ReceiptReviewView: View {
     @State private var pickedCategoryId: String?
     /// The order whose new transaction's account is being picked.
     @State private var pickingAccountFor: ReceiptDraft.ID?
+    /// The order open in the full transaction form, and the last one it saved.
+    @State private var editingInForm: ReceiptDraft?
+    @State private var savedInForm: ReceiptDraft.ID?
     private var accountPrompt: String {
         String(localized: "Pick an open on-budget account to add a new transaction.")
     }
@@ -111,6 +114,10 @@ struct ReceiptReviewView: View {
                 }
             }
             .environmentObject(budgetStore)
+        }
+        .sheet(item: $editingInForm, onDismiss: finishFormEdit) { draft in
+            fullForm(for: draft)
+                .environmentObject(budgetStore)
         }
         .sheet(item: $enlarged) { photo in
             NavigationStack {
@@ -305,9 +312,9 @@ struct ReceiptReviewView: View {
                         TextField(
                             String(localized: "Amount"),
                             value: newTotal(for: draft),
-                            format: .number.precision(.fractionLength(2))
+                            format: .number.precision(.fractionLength(budgetStore.usesWholeAmounts ? 0 : 2))
                         )
-                        .keyboardType(.decimalPad)
+                        .keyboardType(budgetStore.usesWholeAmounts ? .numberPad : .decimalPad)
                         .multilineTextAlignment(.trailing)
                         .accessibilityIdentifier("receiptImport.amount")
                     }
@@ -322,6 +329,11 @@ struct ReceiptReviewView: View {
                     }
                     DatePicker(String(localized: "Date"), selection: newDate(for: draft), displayedComponents: .date)
                         .accessibilityIdentifier("receiptImport.date")
+                    // Notes, splits, income: everything this page has no field for.
+                    Button(String(localized: "Edit All Details")) {
+                        editingInForm = draft.wrappedValue
+                    }
+                    .accessibilityIdentifier("receiptImport.editAll")
                 }
             }
             if let transaction = draft.wrappedValue.matchedTransaction,
@@ -355,7 +367,7 @@ struct ReceiptReviewView: View {
         let applied = ReceiptImport.appliedAmount(
             draft.order, on: transaction, keepingCharged: draft.keepsChargedAmount
         )
-        return ReceiptImport.scaled(draft.lines, to: applied).map(\.amountCents)
+        return ReceiptImport.scaled(draft.lines, to: applied, unit: draft.unit).map(\.amountCents)
     }
 
     /// What the photos say, with the photos themselves to check it against.
@@ -642,6 +654,37 @@ struct ReceiptReviewView: View {
         .accessibilityIdentifier("receiptImport.line.\(reference.line)")
     }
 
+    @ViewBuilder private func fullForm(for draft: ReceiptDraft) -> some View {
+        let account = draft.newAccount(in: budgetStore.accounts)
+            ?? budgetStore.accounts.first { ReceiptImport.canAddReceipt(to: $0) }
+        if let account {
+            let form = ReceiptImport.newTransactionForm(
+                order: draft.order, lines: ReceiptImport.merged(draft.lines), accountId: account.id
+            )
+            AddTransactionView(
+                accountId: account.id,
+                payee: form.payeeName,
+                amountCents: draft.order.totalCents,
+                date: form.date,
+                categoryId: form.categoryId,
+                splitLines: form.splits,
+                onSaved: { _ in savedInForm = draft.id }
+            )
+        } else {
+            ContentUnavailableView(accountPrompt, systemImage: "building.columns")
+        }
+    }
+
+    /// Dropped once the form is gone, so the page under it doesn't flash empty.
+    private func finishFormEdit() {
+        guard let saved = savedInForm else { return }
+        savedInForm = nil
+        drafts.removeAll { $0.id == saved }
+        if drafts.isEmpty {
+            onSaved()
+        }
+    }
+
     /// Applies each draft and drops it from the list as it lands, so a retry
     /// after a failure can't write the earlier ones twice.
     private func save() async {
@@ -696,7 +739,7 @@ struct ReceiptReviewView: View {
                     try await budgetStore.saveTransaction(
                         ReceiptImport.updateForm(
                             for: transaction, order: draft.order, lines: lines,
-                            keepingCharged: draft.keepsChargedAmount
+                            keepingCharged: draft.keepsChargedAmount, unit: draft.unit
                         ),
                         editing: transaction
                     )

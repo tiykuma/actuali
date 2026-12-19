@@ -35,22 +35,26 @@ struct ReceiptDraft: Identifiable {
     /// be matched again.
     private let transactions: [Transaction]
     var target: ReceiptTarget
-    /// The account a new transaction goes to. Nil until one is picked:
-    /// none is assumed, as the account Quick Add happened to be open on has
-    /// nothing to do with what the photos show.
+    /// The account a new transaction goes to: the Default Account from
+    /// Settings, or nil until one is picked. The account Quick Add happened
+    /// to be open on isn't assumed, as it has nothing to do with the photos.
     var newAccountId: String?
     /// For a matched transaction of another amount, whether it keeps its own
     /// amount instead of taking the receipt's total. Nil until the user
     /// chooses, which means `ReceiptImport.keepsChargedAmount`.
     var keepsChargedAmount: Bool?
+    /// The smallest amount a line can be off by, in cents: 100 for a currency
+    /// without cents, so splitting a total never leaves half a đồng.
+    let unit: Int
 
     /// - Parameters:
     ///   - transactions: the budget's transactions to match against.
     ///   - claimed: transactions an earlier draft already preselected. They
     ///     stay pickable but aren't preselected again.
-    init(order: ReceiptOrder, transactions: [Transaction], claimed: Set<String> = []) {
+    init(order: ReceiptOrder, transactions: [Transaction], claimed: Set<String> = [], unit: Int = 1) {
         self.order = order
-        lines = ReceiptImport.itemLines(for: order)
+        self.unit = unit
+        lines = ReceiptImport.itemLines(for: order, unit: unit)
         // A transaction found twice, by its amount and by its date, is
         // offered once.
         var seen: Set<String> = []
@@ -86,7 +90,7 @@ struct ReceiptDraft: Identifiable {
     mutating func setTotal(_ totalCents: Int) {
         guard totalCents > 0, totalCents <= ReceiptPrompt.maxCents else { return }
         order.totalCents = totalCents
-        lines = ReceiptImport.scaled(lines, to: totalCents)
+        lines = ReceiptImport.scaled(lines, to: totalCents, unit: unit)
     }
 
     func newAccount(in accounts: [Account]) -> Account? {
@@ -128,12 +132,15 @@ enum ReceiptImport {
     /// them against inflows.
     static func drafts(
         for orders: [ReceiptOrder],
+        accountId: String? = nil,
+        unit: Int = 1,
         transactions: (ReceiptOrder) async -> [Transaction]
     ) async -> [ReceiptDraft] {
         var drafts: [ReceiptDraft] = []
         var claimed: Set<String> = []
         for order in orders where order.totalCents > 0 {
-            let draft = await ReceiptDraft(order: order, transactions: transactions(order), claimed: claimed)
+            var draft = await ReceiptDraft(order: order, transactions: transactions(order), claimed: claimed, unit: unit)
+            draft.newAccountId = accountId
             if case .existing(let transactionId) = draft.target {
                 claimed.insert(transactionId)
             }
@@ -150,7 +157,7 @@ enum ReceiptImport {
     /// charged. Each item takes its proportional share of the total, and the
     /// cents lost to rounding go to the largest remainders, so the lines
     /// always sum exactly to `totalCents` as a split requires.
-    static func itemLines(for order: ReceiptOrder) -> [ReceiptCategoryLine] {
+    static func itemLines(for order: ReceiptOrder, unit: Int = 1) -> [ReceiptCategoryLine] {
         let priced = order.items.filter { $0.amountCents > 0 }.map {
             ReceiptCategoryLine(categoryId: $0.categoryId, amountCents: $0.amountCents, itemNames: [$0.name])
         }
@@ -161,13 +168,25 @@ enum ReceiptImport {
                 itemNames: order.items.map(\.name)
             )]
         }
-        return scaled(priced, to: order.totalCents)
+        return scaled(priced, to: order.totalCents, unit: unit)
     }
 
     /// `lines` in the same proportions, adding up to exactly `totalCents`.
     /// Also fits an order's lines to a matched transaction of another amount,
     /// such as a charge still pending without its tip.
-    static func scaled(_ lines: [ReceiptCategoryLine], to totalCents: Int) -> [ReceiptCategoryLine] {
+    static func scaled(_ lines: [ReceiptCategoryLine], to totalCents: Int, unit: Int = 1) -> [ReceiptCategoryLine] {
+        if unit > 1, totalCents > 0, totalCents.isMultiple(of: unit), lines.contains(where: { $0.amountCents >= unit }) {
+            let whole = lines.map { line in
+                var line = line
+                line.amountCents /= unit
+                return line
+            }
+            return scaled(whole, to: totalCents / unit).map { line in
+                var line = line
+                line.amountCents *= unit
+                return line
+            }
+        }
         let linesTotal = lines.reduce(0) { $0 + $1.amountCents }
         guard linesTotal > 0, totalCents > 0 else { return lines }
         var lines = lines
@@ -462,7 +481,7 @@ enum ReceiptImport {
                 claimed.insert(transactionId)
             }
         }
-        var merged = await ReceiptDraft(order: order, transactions: transactions(order), claimed: claimed)
+        var merged = await ReceiptDraft(order: order, transactions: transactions(order), claimed: claimed, unit: drafts[index].unit)
         if drafts[index - 1].newAccountId == drafts[index].newAccountId {
             merged.newAccountId = drafts[index].newAccountId
         }
@@ -476,7 +495,8 @@ enum ReceiptImport {
         for transaction: Transaction,
         order: ReceiptOrder,
         lines: [ReceiptCategoryLine],
-        keepingCharged: Bool? = nil
+        keepingCharged: Bool? = nil,
+        unit: Int = 1
     ) -> BudgetStore.TransactionForm {
         let amountCents = appliedAmount(order, on: transaction, keepingCharged: keepingCharged)
         var form = BudgetStore.TransactionForm(
@@ -492,7 +512,7 @@ enum ReceiptImport {
             cleared: transaction.cleared
         )
         form.recordLocation = false
-        assign(scaled(lines, to: amountCents), to: &form)
+        assign(scaled(lines, to: amountCents, unit: unit), to: &form)
         return form
     }
 

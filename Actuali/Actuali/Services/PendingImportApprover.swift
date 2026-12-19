@@ -223,7 +223,7 @@ final class PendingImportApprover {
             return try await TransactionLogger(store: store).logTransaction(
                 accountId: account.id,
                 amountCents: amountCents,
-                rawMerchant: item.payee ?? "Unknown",
+                rawMerchant: item.payee ?? "",
                 notes: nil,
                 date: item.date,
                 // Uncleared until the user reconciles: parsed messages aren't

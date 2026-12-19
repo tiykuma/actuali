@@ -1240,6 +1240,12 @@ final class BudgetStore: ObservableObject {
         }
     }
 
+    /// The budget's currency has no cents to enter, so amount fields take
+    /// whole units whatever `conventionalAmountEntry` says.
+    var usesWholeAmounts: Bool {
+        CurrencyAmountFormat.usesWholeAmounts(currencyCode)
+    }
+
     /// Whether amount fields use the four-column calculator keypad instead
     /// of the compact decimal keypad. Persisted to UserDefaults, defaults off.
     @Published var useCalculatorKeypad = false {

@@ -1818,7 +1818,7 @@ struct AmountInputField: UIViewRepresentable {
         field.accessibilityIdentifier = "amountInputField"
         field.wantsAutofocus = autofocus
         field.placeholder = budgetStore.numberFormat.format(
-            number: NSNumber(value: 0), wholeUnits: conventionalAmountEntry, currencyCode: nil
+            number: NSNumber(value: 0), wholeUnits: conventionalAmountEntry || budgetStore.usesWholeAmounts, currencyCode: nil
         )
         field.textAlignment = alignment
         field.delegate = context.coordinator
@@ -1841,6 +1841,7 @@ struct AmountInputField: UIViewRepresentable {
         field.inputAssistantItem.trailingBarButtonGroups = []
         let coordinator = context.coordinator
         coordinator.textField = field
+        coordinator.wholeUnitsOnly = budgetStore.usesWholeAmounts
         configureKeyboard(
             for: field,
             coordinator: coordinator,
@@ -1865,6 +1866,7 @@ struct AmountInputField: UIViewRepresentable {
             field.inputAccessoryView = nil
             field.inputView = AmountKeypadView(
                 decimalSeparator: decimalSeparator,
+                wholeUnits: coordinator.wholeUnitsOnly,
                 onType: { [weak coordinator] in coordinator?.type($0) },
                 onOperator: { [weak coordinator] in coordinator?.pushOperator($0) },
                 onToggleSign: allowsNegative || onToggleSign != nil ? { [weak coordinator] in coordinator?.toggleSign() } : nil,
@@ -1878,6 +1880,7 @@ struct AmountInputField: UIViewRepresentable {
         // accessory row while preserving a three-column decimal layout.
         field.inputView = DecimalAmountKeypadView(
             decimalSeparator: decimalSeparator,
+            wholeUnits: coordinator.wholeUnitsOnly,
             onType: { [weak coordinator] in coordinator?.type($0) }
         )
 
@@ -1942,10 +1945,13 @@ struct AmountInputField: UIViewRepresentable {
 
     func updateUIView(_ uiView: UITextField, context: Context) {
         (uiView as? AutofocusTextField)?.updateAutofocus(autofocus)
-        let formatChanged = context.coordinator.numberFormat != budgetStore.numberFormat
+        // Another currency swaps keys as well as the format.
+        let wholeUnitsChanged = context.coordinator.wholeUnitsOnly != budgetStore.usesWholeAmounts
+        context.coordinator.wholeUnitsOnly = budgetStore.usesWholeAmounts
+        let formatChanged = wholeUnitsChanged || context.coordinator.numberFormat != budgetStore.numberFormat
         context.coordinator.numberFormat = budgetStore.numberFormat
         context.coordinator.parent = self
-        if budgetStore.useCalculatorKeypad != (uiView.inputView is AmountKeypadView) {
+        if wholeUnitsChanged || budgetStore.useCalculatorKeypad != (uiView.inputView is AmountKeypadView) {
             configureKeyboard(
                 for: uiView,
                 coordinator: context.coordinator,
@@ -1964,7 +1970,7 @@ struct AmountInputField: UIViewRepresentable {
             (uiView.inputView as? DecimalAmountKeypadView)?.decimalSeparator = budgetStore.numberFormat.decimalSeparator
             uiView.placeholder = budgetStore.numberFormat.format(
                 number: NSNumber(value: 0),
-                wholeUnits: conventionalAmountEntry,
+                wholeUnits: conventionalAmountEntry || budgetStore.usesWholeAmounts,
                 currencyCode: nil
             )
         }
@@ -2042,6 +2048,13 @@ struct AmountInputField: UIViewRepresentable {
         private var accumulatedValue: Double?
         private var pendingOperator: Operator?
         var numberFormat: ActualNumberFormat = .commaDot
+        /// The currency has no cents: no decimal point, and results round to
+        /// whole units.
+        var wholeUnitsOnly = false
+
+        private var conventionalEntry: Bool {
+            parent.conventionalAmountEntry || wholeUnitsOnly
+        }
 
         init(_ parent: AmountInputField) {
             self.parent = parent
@@ -2066,8 +2079,9 @@ struct AmountInputField: UIViewRepresentable {
             }
             if let dotIdx = value.firstIndex(where: { $0 == "." || $0 == "," }) {
                 integerDigits = String(value[..<dotIdx]).filter(\.isWholeNumber)
-                hasDecimalPoint = true
-                fractionDigits = String(value[value.index(after: dotIdx)...])
+                // Forms seed the field with two decimals whatever the currency.
+                hasDecimalPoint = !wholeUnitsOnly
+                fractionDigits = wholeUnitsOnly ? "" : String(value[value.index(after: dotIdx)...])
                     .filter(\.isWholeNumber)
                     .prefix(2)
                     .map(String.init).joined()
@@ -2228,7 +2242,7 @@ struct AmountInputField: UIViewRepresentable {
             if hasDecimalPoint {
                 let whole = integerDigits.isEmpty ? "0" : integerDigits
                 unsigned = Double("\(whole).\(fractionDigits)") ?? 0
-            } else if parent.conventionalAmountEntry {
+            } else if conventionalEntry {
                 unsigned = Double(integerDigits.isEmpty ? "0" : integerDigits) ?? 0
             } else {
                 unsigned = Double(Int(integerDigits) ?? 0) / 100.0
@@ -2241,7 +2255,7 @@ struct AmountInputField: UIViewRepresentable {
         /// the field carries a magnitude and 50 − 80 reads as 30.00.
         private func normalized(_ value: Double) -> Double {
             let signed = parent.allowsNegative ? value : abs(value)
-            return (signed * 100).rounded() / 100
+            return wholeUnitsOnly ? signed.rounded() : (signed * 100).rounded() / 100
         }
 
         private func resetOperand() {
@@ -2260,7 +2274,7 @@ struct AmountInputField: UIViewRepresentable {
             integerDigits = String(cents / 100)
             // Conventional entry never adds a fraction the user didn't type,
             // so a whole result comes back as a whole number.
-            hasDecimalPoint = !(parent.conventionalAmountEntry && cents % 100 == 0)
+            hasDecimalPoint = !(conventionalEntry && cents % 100 == 0)
             fractionDigits = hasDecimalPoint ? String(format: "%02d", cents % 100) : ""
         }
 
@@ -2271,7 +2285,7 @@ struct AmountInputField: UIViewRepresentable {
                 return
             }
             if character == "." || character == "," {
-                hasDecimalPoint = true
+                hasDecimalPoint = !wholeUnitsOnly
                 return
             }
             guard character.isWholeNumber else { return }
@@ -2331,7 +2345,7 @@ struct AmountInputField: UIViewRepresentable {
                     currencyCode: nil
                 )
             }
-            if parent.conventionalAmountEntry {
+            if conventionalEntry {
                 let value = Double("\(sign)\(integerDigits)") ?? 0
                 return numberFormat.format(
                     number: NSNumber(value: value),
@@ -2351,7 +2365,7 @@ struct AmountInputField: UIViewRepresentable {
         /// An evaluated value as the field shows it: two decimals, except in
         /// conventional entry where a whole result stays whole.
         private func displayValue(_ value: Double) -> String {
-            let whole = parent.conventionalAmountEntry && value == value.rounded()
+            let whole = wholeUnitsOnly || (conventionalEntry && value == value.rounded())
             return numberFormat.format(
                 number: NSNumber(value: value),
                 wholeUnits: whole,
@@ -2376,7 +2390,7 @@ struct AmountInputField: UIViewRepresentable {
         /// parse it at any moment — including mid-expression.
         private func computeBoundText() -> String {
             guard hasTypedOperand || pendingOperator != nil else { return "" }
-            return AmountInputField.text(for: normalized(resolvedValue()), conventionalAmountEntry: parent.conventionalAmountEntry)
+            return AmountInputField.text(for: normalized(resolvedValue()), conventionalAmountEntry: conventionalEntry)
         }
 
         /// Display-only sibling of applyDisplay: makeUIView and external binding updates

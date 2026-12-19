@@ -222,6 +222,14 @@ enum ActualNumberFormat: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum CurrencyAmountFormat {
+    /// Whether amounts in this currency are only ever entered in whole units.
+    /// Storage stays in cents either way, as Actual's other clients expect.
+    // ponytail: đồng only. Others without minor units (JPY, KRW) can join once
+    // someone using them asks; they work today through conventional entry.
+    static func usesWholeAmounts(_ currencyCode: String) -> Bool {
+        currencyCode == "VND"
+    }
+
     /// - Parameters:
     ///   - cents: Signed amount in cents (e.g., 1050 = $10.50).
     ///   - currencyCode: ISO code; empty means no currency — amounts render

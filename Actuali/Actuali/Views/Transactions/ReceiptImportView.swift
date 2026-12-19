@@ -350,7 +350,13 @@ struct ReceiptImportView: View {
             guard settings.enabledProvider == provider else { throw CancellationError() }
             let analysis = try await ReceiptReader.read(context, with: client)
             LLMUsageLog(feature: .receiptImport, provider: provider).record(analysis.usage, uses: images.count)
-            drafts = await ReceiptImport.drafts(for: analysis.orders) { await budgetStore.transactions(matchable: $0) }
+            drafts = await ReceiptImport.drafts(
+                for: analysis.orders,
+                accountId: budgetStore.accounts.first {
+                    $0.id == budgetStore.defaultAccountId && ReceiptImport.canAddReceipt(to: $0)
+                }?.id,
+                unit: budgetStore.usesWholeAmounts ? 100 : 1
+            ) { await budgetStore.transactions(matchable: $0) }
             phase = .picking
             showingReview = true
         } catch is CancellationError {

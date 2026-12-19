@@ -130,6 +130,8 @@ private func installKeypadColumns(
 ///     7  8  9   −  Paste
 ///     .  0  00  +  Done
 ///
+/// A currency without cents gets 00 in place of the decimal key, and 000.
+///
 /// On iOS 26 the keys are Liquid Glass.
 ///
 /// The system decimal pad can't carry operator or Done keys, and a bar of
@@ -164,6 +166,7 @@ final class AmountKeypadView: UIInputView, UIInputViewAudioFeedback {
     /// `onType` gets one character, or "" for delete.
     init(
         decimalSeparator: String,
+        wholeUnits: Bool = false,
         onType: @escaping @MainActor (String) -> Void,
         onOperator: @escaping @MainActor (AmountInputField.Coordinator.Operator) -> Void,
         onToggleSign: (@MainActor () -> Void)?,
@@ -196,6 +199,7 @@ final class AmountKeypadView: UIInputView, UIInputViewAudioFeedback {
             onType(".")
         }
         decimal.button.accessibilityIdentifier = "amountKeypad.key.decimal"
+        let zeros = wholeUnits ? (type("00"), type("000")) : (decimal, type("00"))
         let operators: [AmountInputField.Coordinator.Operator] = [.divide, .multiply, .subtract, .add]
         let delete = AmountKeypadKey(
             symbol: "delete.left",
@@ -248,13 +252,13 @@ final class AmountKeypadView: UIInputView, UIInputViewAudioFeedback {
         }
         let lastColumn = [delete] + (sign.map { [$0] } ?? []) + [paste, done]
         let columns: [[AmountKeypadKey]] = [
-            [type("1"), type("4"), type("7"), decimal],
+            [type("1"), type("4"), type("7"), zeros.0],
             [type("2"), type("5"), type("8"), type("0")],
-            [type("3"), type("6"), type("9"), type("00")],
+            [type("3"), type("6"), type("9"), zeros.1],
             operatorColumn,
             lastColumn,
         ]
-        decimalKey = decimal.button
+        decimalKey = wholeUnits ? nil : decimal.button
         signKey = sign?.button
         installKeypadColumns(columns, fixedRowsInLastColumn: 2 + (sign == nil ? 0 : 1), in: self)
     }
@@ -285,6 +289,7 @@ final class DecimalAmountKeypadView: UIInputView, UIInputViewAudioFeedback {
 
     init(
         decimalSeparator: String,
+        wholeUnits: Bool = false,
         onType: @escaping @MainActor (String) -> Void
     ) {
         self.decimalSeparator = decimalSeparator
@@ -294,7 +299,10 @@ final class DecimalAmountKeypadView: UIInputView, UIInputViewAudioFeedback {
 
         func digit(_ value: String) -> AmountKeypadKey {
             let key = AmountKeypadKey(title: value, label: value, style: .digit, typesText: true) {
-                onType(value)
+                // One at a time, as 000 in one piece would read as a paste.
+                for character in value {
+                    onType(String(character))
+                }
             }
             key.button.accessibilityIdentifier = "amountKeypad.key.\(value)"
             return key
@@ -319,11 +327,11 @@ final class DecimalAmountKeypadView: UIInputView, UIInputViewAudioFeedback {
         }
         delete.button.accessibilityIdentifier = "amountKeypad.key.delete"
         let columns: [[AmountKeypadKey]] = [
-            [digit("1"), digit("4"), digit("7"), decimal],
+            [digit("1"), digit("4"), digit("7"), wholeUnits ? digit("000") : decimal],
             [digit("2"), digit("5"), digit("8"), digit("0")],
             [digit("3"), digit("6"), digit("9"), delete],
         ]
-        decimalKey = decimal.button
+        decimalKey = wholeUnits ? nil : decimal.button
         installKeypadColumns(columns, in: self)
     }
 
