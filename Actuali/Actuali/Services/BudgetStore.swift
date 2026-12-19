@@ -475,10 +475,10 @@ final class BudgetStore: ObservableObject {
             // 0 must still clear a badge iOS kept from the last session.
             // Chained so writes land in order; the system call runs off-actor.
             let count = uncategorizedCount
-            badgeWrite = Task { [previous = badgeWrite] in
+            badgeWrite = Task { [weak self, previous = badgeWrite] in
                 await previous?.value
                 await AppIconBadge.update(count: count)
-                await DailyReviewReminder.update(waiting: count)
+                await DailyReviewReminder.update(waiting: self?.waitingReviewCount() ?? count)
             }
         }
     }

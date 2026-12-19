@@ -71,6 +71,7 @@ jobs:
             -only-testing:ActualiTests/BudgetStoreConvertToTransferTests \
             -only-testing:ActualiTests/CategoryAppearanceTests \
             -only-testing:ActualiTests/DailyReviewReminderTests \
+            -only-testing:ActualiTests/TransactionReviewTests \
             -only-testing:ActualiTests/BudgetStoreUncategorizedTapActionTests \
             -only-testing:ActualiTests/AddTransactionPreviewTests \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \

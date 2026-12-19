@@ -81,7 +81,7 @@ struct NotificationsSettingsView: View {
                 if dailyReviewEnabled {
                     await enableTransactionNotifications()
                 }
-                await DailyReviewReminder.update(waiting: budgetStore.uncategorizedCount)
+                await DailyReviewReminder.update(waiting: budgetStore.waitingReviewCount())
             }
         }
     }

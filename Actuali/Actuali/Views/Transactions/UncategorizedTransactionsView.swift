@@ -20,6 +20,8 @@ struct UncategorizedTransactionsView: View {
     @State private var isAdding = false
     @State private var reloadCount = 0
     @State private var asked: Set<String> = []
+    @State private var reviewed: Set<String> = []
+    @State private var session: ReviewSession?
 
     private var filteredTransactions: [Transaction] {
         if searchText.isEmpty {
@@ -27,6 +29,15 @@ struct UncategorizedTransactionsView: View {
         }
         let matcher = TransactionSearchMatcher(searchText)
         return transactions.filter { matcher.matches($0) }
+    }
+
+    private var waiting: [Transaction] {
+        filteredTransactions.filter { !reviewed.contains($0.id) }
+    }
+
+    /// Gone over and left without a category: kept in sight, not asked about.
+    private var settled: [Transaction] {
+        filteredTransactions.filter { reviewed.contains($0.id) }
     }
 
     private func transactionRow(_ transaction: Transaction, showDate: Bool) -> some View {
@@ -72,7 +83,13 @@ struct UncategorizedTransactionsView: View {
                     selectedIds.insert(transaction.id)
                 }
             } else if budgetStore.uncategorizedTapAction.opensEditor(for: transaction) {
-                editingTransaction = transaction
+                // Split children have no form of their own to step through.
+                let ids = waiting.filter { $0.parentId == nil }.map(\.id)
+                if ids.contains(transaction.id) {
+                    session = ReviewSession(ids: ids, startingAt: transaction.id)
+                } else {
+                    editingTransaction = transaction
+                }
             } else {
                 pickedCategoryId = nil
                 categorizing = transaction
@@ -105,18 +122,24 @@ struct UncategorizedTransactionsView: View {
     var body: some View {
         Group {
             if transactions.isEmpty, loaded {
-                ContentUnavailableView(
-                    "All Categorized",
-                    systemImage: "checkmark.circle",
-                    description: Text("Every transaction has a category")
-                )
+                allReviewed
             } else {
                 List {
                     if !transactions.isEmpty, filteredTransactions.isEmpty {
                         ContentUnavailableView.search(text: searchText)
+                    } else if loaded, searchText.isEmpty {
+                        Section {
+                            if waiting.isEmpty {
+                                allReviewed
+                            } else {
+                                Text("Transactions waiting for review: \(waiting.count)")
+                                    .font(.headline)
+                            }
+                        }
+                        .listRowBackground(Color.clear)
                     }
                     if budgetStore.transactionDisplayMode == .groupedByDate {
-                        ForEach(filteredTransactions.groupedByDate()) { group in
+                        ForEach(waiting.groupedByDate()) { group in
                             Section(group.title) {
                                 ForEach(group.transactions) { transaction in
                                     transactionRow(transaction, showDate: false)
@@ -124,8 +147,15 @@ struct UncategorizedTransactionsView: View {
                             }
                         }
                     } else {
-                        ForEach(filteredTransactions) { transaction in
+                        ForEach(waiting) { transaction in
                             transactionRow(transaction, showDate: true)
+                        }
+                    }
+                    if !settled.isEmpty {
+                        Section("Reviewed, No Category") {
+                            ForEach(settled) { transaction in
+                                transactionRow(transaction, showDate: true)
+                            }
                         }
                     }
                 }
@@ -183,6 +213,13 @@ struct UncategorizedTransactionsView: View {
                 }
             }
         }
+        .sheet(item: $session, onDismiss: {
+            asked.removeAll()
+            Task { await reload() }
+        }) { session in
+            TransactionReviewView(session: session)
+                .environmentObject(budgetStore)
+        }
         .sheet(item: $editingTransaction, onDismiss: {
             asked.removeAll()
             Task { await reload() }
@@ -192,9 +229,30 @@ struct UncategorizedTransactionsView: View {
         }
     }
 
+    private var allReviewed: some View {
+        ContentUnavailableView {
+            Label {
+                Text("All Reviewed")
+            } icon: {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
+        } description: {
+            Text("You've gone over every transaction.")
+        } actions: {
+            Button("Add Transaction") { isAdding = true }
+                .buttonStyle(.bordered)
+        }
+        .accessibilityIdentifier("uncategorized.allReviewed")
+    }
+
     private func reload() async {
         transactions = await budgetStore.fetchUncategorizedTransactions()
         loaded = true
+        let budgetId = budgetStore.currentBudgetId
+        ReviewedTransactions.prune(keeping: Set(transactions.map(\.id)), budgetId: budgetId)
+        reviewed = ReviewedTransactions.load(budgetId: budgetId)
+        await DailyReviewReminder.update(waiting: transactions.count { !reviewed.contains($0.id) })
         if transactions.isEmpty {
             isSelecting = false
         }

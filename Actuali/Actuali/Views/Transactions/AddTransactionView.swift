@@ -18,6 +18,8 @@ struct AddTransactionView: View {
     /// Non-nil only in the Quick Add sheet: opens the photo importer, which
     /// reads receipts and order screenshots into transactions.
     private let onImportFromPhotos: (() -> Void)?
+    /// Non-nil when this edit is one step of a review.
+    private let review: TransactionReviewStep?
 
     /// The header buttons scale together with Dynamic Type.
     @ScaledMetric(relativeTo: .title2) private var headerButtonSize: CGFloat = 44
@@ -84,6 +86,9 @@ struct AddTransactionView: View {
     /// the category picker and saves as a single transaction.
     @State private var unsplitRequested = false
     @State private var confirmedReviewRequirements: Set<PendingImportReviewRequirement> = []
+    /// What the review step opened with, and whether it is already dealt with.
+    @State private var reviewedFrom: ReviewedFields?
+    @State private var reviewSettled = false
 
     /// Initializer for the "Add" flow. The optional prefill parameters carry
     /// whatever an automation passed along — a failed Wallet log or the Add
@@ -105,6 +110,7 @@ struct AddTransactionView: View {
         onImportFromPhotos: (() -> Void)? = nil
     ) {
         self.editing = nil
+        self.review = nil
         _givenSuggestionId = State(initialValue: suggestedCategoryId)
         _splitLines = State(initialValue: splitLines)
         let purchase = PurchaseNote(notes)
@@ -130,8 +136,12 @@ struct AddTransactionView: View {
     /// Initializer for the "Edit" flow. Transfer legs load as transfers: the
     /// opened row's account is the form's account, its sign the direction, and
     /// the partner account is read off the transfer payee (GH #104).
-    init(editing: Transaction, suggestedCategory: Category? = nil, suggestedPayee: Payee? = nil) {
+    init(
+        editing: Transaction, suggestedCategory: Category? = nil, suggestedPayee: Payee? = nil,
+        review: TransactionReviewStep? = nil
+    ) {
         self.editing = editing
+        self.review = review
         self.onSaved = nil
         self.saveOverride = nil
         self.reviewRequirements = []
@@ -584,28 +594,11 @@ struct AddTransactionView: View {
                     // Two rows: header actions at the top, then the
                     // sign and amount below it with room to breathe.
                     VStack(spacing: 20) {
-                        // The add flow opens with the keypad up and has no Cancel
-                        // row, so this is the one-tap way out of an accidental
-                        // open. It discards straight away, as the Cancel row it
-                        // replaced did: a confirmation popover beside the amount
-                        // read as clutter.
-                        Button(action: cancelEntry) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: closeGlyphSize, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: headerButtonSize, height: headerButtonSize)
-                                .modifier(HeaderGlassCircle())
-                                // A one-tap discard needs the full 44pt
-                                // target, not just the drawn circle.
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
+                        if let review {
+                            reviewHeader(review)
+                        } else {
+                            closeButton
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Close")
-                        .accessibilityIdentifier("addTransaction.close")
-                        // An edit's Cancel row already owns Esc.
-                        .keyboardShortcut(isEditing ? nil : .cancelAction)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                         // The amount is the first thing entered in a fresh form,
                         // so the add flow opens with the keyboard ready. Edits and
                         // prefilled amounts already have one and start with the
@@ -923,7 +916,7 @@ struct AddTransactionView: View {
             // The save action floats at the foot of the screen, in reach
             // without scrolling to the end of the form.
             .safeAreaInset(edge: .bottom) {
-                if !keyboardShown {
+                if !keyboardShown, review == nil {
                     HStack(spacing: 12) {
                         if canScheduleTransaction {
                             Button {
@@ -1062,6 +1055,17 @@ struct AddTransactionView: View {
                     scheduleConfirmation = nil
                 }
             }
+        }
+        .onAppear {
+            if reviewedFrom == nil {
+                reviewedFrom = reviewedFields
+            }
+        }
+        // Swiped away mid-review: keep what was changed.
+        .onDisappear {
+            guard review != nil, !reviewSettled, hasReviewChanges, !saveDisabled else { return }
+            reviewSettled = true
+            Task { await saveTransaction() }
         }
     }
 
@@ -1406,7 +1410,8 @@ struct AddTransactionView: View {
         return false
     }
 
-    private func saveTransaction() async {
+    @discardableResult
+    private func saveTransaction() async -> Bool {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
@@ -1425,12 +1430,117 @@ struct AddTransactionView: View {
                 try await budgetStore.saveTransaction(form, editing: editing)
             }
             try onSaved?(savedTransactionId)
-            dismiss()
+            if review == nil {
+                dismiss()
+            }
+            return true
         } catch {
             errorMessage = PendingImportApprover.localizedErrorMessage(
                 for: error, locale: locale
             )
+            return false
         }
+    }
+
+    private var closeButton: some View {
+        // The add flow opens with the keypad up and has no Cancel
+        // row, so this is the one-tap way out of an accidental
+        // open. It discards straight away, as the Cancel row it
+        // replaced did: a confirmation popover beside the amount
+        // read as clutter.
+        Button(action: cancelEntry) {
+            Image(systemName: "xmark")
+                .font(.system(size: closeGlyphSize, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: headerButtonSize, height: headerButtonSize)
+                .modifier(HeaderGlassCircle())
+                // A one-tap discard needs the full 44pt
+                // target, not just the drawn circle.
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
+        .accessibilityIdentifier("addTransaction.close")
+        // An edit's Cancel row already owns Esc.
+        .keyboardShortcut(isEditing ? nil : .cancelAction)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    // MARK: - Review
+
+    private struct ReviewedFields: Equatable {
+        let accountId, amount, payeeName, notes: String
+        let transferToAccountId, categoryId: String?
+        let isInflow, cleared, isSplitting: Bool
+        let date: Date
+    }
+
+    private var reviewedFields: ReviewedFields {
+        ReviewedFields(
+            accountId: selectedAccountId, amount: amount, payeeName: payeeName, notes: notes,
+            transferToAccountId: transferToAccountId, categoryId: selectedCategoryId,
+            isInflow: isInflow, cleared: cleared, isSplitting: isSplitting, date: date
+        )
+    }
+
+    private var hasReviewChanges: Bool {
+        reviewedFrom.map { $0 != reviewedFields } ?? false
+    }
+
+    /// Changes are kept whichever way a step is left, except by the cross. A
+    /// save that fails stays here with its error.
+    private func leaveReview(_ review: TransactionReviewStep, by move: TransactionReviewStep.Move) async {
+        guard !isLoading else { return }
+        dismissKeyboard()
+        if move != .postpone, hasReviewChanges {
+            guard !saveDisabled, await saveTransaction() else { return }
+        }
+        reviewSettled = true
+        review.move(move)
+    }
+
+    private func reviewHeader(_ review: TransactionReviewStep) -> some View {
+        HStack(spacing: 8) {
+            reviewButton("chevron.left", "Previous", id: "back", disabled: !review.canGoBack) {
+                await leaveReview(review, by: .back)
+            }
+            reviewButton("chevron.right", "Next", id: "forward", disabled: !review.canGoForward) {
+                await leaveReview(review, by: .forward)
+            }
+            Text("\(review.position) of \(review.count)")
+                .font(.headline.monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityIdentifier("review.position")
+            Spacer(minLength: 0)
+            reviewButton("xmark", "Review Later", id: "postpone") {
+                await leaveReview(review, by: .postpone)
+            }
+            reviewButton("checkmark", "Mark as Reviewed", id: "approve", tint: .green, disabled: saveDisabled) {
+                await leaveReview(review, by: .approve)
+            }
+        }
+    }
+
+    private func reviewButton(
+        _ symbol: String, _ label: LocalizedStringKey, id: String, tint: Color = .primary, disabled: Bool = false,
+        action: @escaping () async -> Void
+    ) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: headerGlyphSize, weight: .semibold))
+                .foregroundStyle(disabled ? Color.secondary.opacity(0.4) : tint)
+                .frame(width: headerButtonSize, height: headerButtonSize)
+                .modifier(HeaderGlassCircle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier("review.\(id)")
     }
 
     private func scheduleTransaction() async {

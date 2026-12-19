@@ -8,7 +8,7 @@ struct CategoryAppearanceTests {
     @Test(arguments: [
         ("Ăn uống", "fork.knife"), ("Cà phê", "cup.and.saucer.fill"), ("Tiền điện", "bolt.fill"), ("Điện thoại", "iphone"),
         ("Nhà cửa", "house.fill"), ("Con cái", "figure.and.child.holdinghands"), ("Di chuyển", "bus.fill"), ("Groceries", "cart.fill"),
-        ("Hiếu hỉ", "envelope.open.fill"), ("General", "square.grid.2x2.fill"), ("Xyz", "tag.fill"),
+        ("Hiếu hỉ", "envelope.open.fill"), ("General", "square.grid.2x2.fill"), ("Xyz", "tag.fill"), ("Houseware & Cleaning", "bubbles.and.sparkles.fill"), ("Dates & Outings", "heart.fill"),
     ])
     func aNameSuggestsItsIcon(name: String, symbol: String) {
         let icon = CategoryAppearance.suggested(for: name)

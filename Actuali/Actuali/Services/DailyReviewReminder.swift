@@ -27,7 +27,7 @@ enum DailyReviewReminder {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Daily Review")
         content.body = count > 0
-            ? String(localized: "Transactions waiting for a category: \(count)")
+            ? String(localized: "Transactions waiting for review: \(count)")
             : String(localized: "Nothing is waiting. Did you pay for anything in cash today?")
         content.sound = .default
         content.categoryIdentifier = categoryIdentifier
