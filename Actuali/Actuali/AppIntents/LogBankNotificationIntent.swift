@@ -100,7 +100,9 @@ struct LogBankNotificationIntent: AppIntent {
             }
         }
 
-        let payee = BankRule.knownPayee(
+        // Half of an own transfer gets no payee, whose history would bring a
+        // category: moving money is neither spending nor income.
+        let payee = isOwn ? "" : BankRule.knownPayee(
             found.payee, among: store.payees.filter { $0.transferAccountId == nil && !$0.tombstone }.map(\.name)
         )
         var log = LogTransactionIntent()
@@ -111,7 +113,7 @@ struct LogBankNotificationIntent: AppIntent {
         log.notes = found.memo
         log.date = found.date
         log.isIncome = found.isIncome
-        if !found.isIncome, let category = await store.pickedCategory(
+        if !isOwn, !found.isIncome, let category = await store.pickedCategory(
             payee: payee, notes: found.memo, cents: found.amount * 100, accountId: own, date: found.date,
             defaultId: categoryId
         ) {
@@ -141,6 +143,12 @@ extension BudgetStore {
             transferToAccountId: accountId, notes: logged.notes ?? "",
             date: Transaction.date(fromYYYYMMDD: logged.date), cleared: logged.cleared
         ), editing: logged)
+        // Saving leaves the new side uncleared, but here its bank reported it.
+        if let database = databaseForLogger,
+           let partnerId = try await database.fetchTransaction(id: logged.id)?.transferId,
+           let partner = try await database.fetchTransaction(id: partnerId) {
+            await setClearedStatus(transactions: [partner], cleared: true)
+        }
         return true
     }
 }

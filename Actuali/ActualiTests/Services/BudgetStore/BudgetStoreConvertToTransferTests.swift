@@ -105,7 +105,7 @@ struct BudgetStoreConvertToTransferTests {
         let (database, path) = try await makeDatabase()
         defer { cleanup(path) }
         let store = try await makeStore(database: database)
-        _ = try seedImported(into: database)
+        _ = try seedImported(into: database, categoryId: "cat-general")
         var half = HalfTransfer(transactionId: "tx-imported", budgetId: nil, accountId: "acct-checking", cents: -100, at: Date())
         #expect(try await !store.completeTransfer(half, with: "acct-card"))
         half.cents = -25000
@@ -117,6 +117,8 @@ struct BudgetStoreConvertToTransferTests {
         #expect(partner["acct"] == "acct-card")
         #expect(partner["amount"] == 25000)
         #expect(partner["transferred_id"] == "tx-imported")
+        #expect(partner["cleared"] == 1)
+        #expect(all.allSatisfy { $0["category"] as String? == nil })
         // Already a transfer: a third report must not pair it again.
         #expect(try await !store.completeTransfer(half, with: "acct-card"))
     }
