@@ -75,13 +75,53 @@ jobs:
             -only-testing:ActualiTests/BudgetStoreUncategorizedTapActionTests \
             -only-testing:ActualiTests/AddTransactionPreviewTests \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
-            -parallel-testing-enabled NO -collect-test-diagnostics never \
-            | xcbeautify
+            -parallel-testing-enabled NO -collect-test-diagnostics never > test.log 2>&1 &
+          TESTS=$!
+          # A hang is told from slowness by the log going quiet; the stacks say where.
+          QUIET=0 LAST=0
+          while kill -0 $TESTS 2>/dev/null; do
+            sleep 15
+            SIZE=$(stat -f %z test.log)
+            if [ "$SIZE" = "$LAST" ]; then QUIET=$((QUIET + 15)); else QUIET=0; fi
+            LAST=$SIZE
+            if [ $QUIET -ge 240 ]; then
+              echo "HUNG"
+              sample Actuali 3 -file stacks.txt >/dev/null 2>&1 || true
+              head -c 60000 stacks.txt || true
+              kill $TESTS; sleep 5; pkill -9 xcodebuild || true
+              break
+            fi
+          done
+          STATUS=0; wait $TESTS || STATUS=$?
+          xcbeautify < test.log
+          exit $STATUS
+
+  screens:
+    if: inputs.run_tests
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Siri AI tools need the iOS 27.3 SDK, which images gain and lose while
+      # it's new. Without it the app still builds, minus that one feature.
+      - name: Pick Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27.3*.app 2>/dev/null | sort | tail -1)
+          sudo xcode-select -s "${XCODE:-/Applications/Xcode_27.2.app}"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          if [ "$(printf '27.3\n%s\n' "$SDK" | sort -V | head -1)" = 27.3 ]; then
+            echo 'SIRI_FLAG=SIRI_AI_PREVIEW' >> "$GITHUB_ENV"
+            echo "::notice::iOS $SDK SDK: Siri AI included"
+          else
+            echo "::warning::iOS $SDK SDK: built WITHOUT Siri AI (needs 27.3)"
+          fi
 
       # The screens it prints are of demo data.
       - name: Screens
-        if: always()
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
           SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl ui "$SIM" appearance dark || true
