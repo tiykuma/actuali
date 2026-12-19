@@ -39,7 +39,9 @@ struct LogBankNotificationIntent: AppIntent {
         let key = "\(account?.id ?? "")|\(text)"
         guard RecentNotifications.claim(key) else { return .result() }
         do {
-            try await log(found, own: own, categoryId: match?.rule.categoryId, rules: rules, store: store)
+            try await RecentNotifications.inTurn {
+                try await log(found, own: own, categoryId: match?.rule.categoryId, rules: rules, store: store)
+            }
         } catch {
             RecentNotifications.release(key)
             throw error
@@ -53,34 +55,46 @@ struct LogBankNotificationIntent: AppIntent {
         rules: [BankRule], store: BudgetStore
     ) async throws {
         let open = await store.accountsForIntent().filter { !$0.closed }
-        if let transfer = found.transfer, transfer.isOwn,
-           let other = found.isIncome
-           ? BankRule.accountId(bank: transfer.fromBank, number: transfer.fromNumber, in: rules)
-           : BankRule.accountId(bank: transfer.toBank, number: transfer.toNumber, in: rules),
-           other != own, let ownAccount = open.first(where: { $0.id == own }),
-           let otherAccount = open.first(where: { $0.id == other }) {
-            let (from, to) = found.isIncome ? (otherAccount, ownAccount) : (ownAccount, otherAccount)
-            let pair = "transfer|\(from.id)|\(to.id)|\(found.amount)"
+        let cents = (found.isIncome ? 1 : -1) * found.amount * 100
+        let isOwn = found.isOwn(names: UserDefaults.standard.string(forKey: OwnNames.key) ?? "")
+        if isOwn, let ownAccount = open.first(where: { $0.id == own }) {
             // Both banks report it. Whichever comes second finds the first.
-            guard !RecentNotifications.settle("\(pair)|\(found.isIncome ? "out" : "in")") else { return }
-            // Left before writing, as the other bank can report while this runs.
-            let side = "\(pair)|\(found.isIncome ? "in" : "out")"
-            RecentNotifications.expect(side)
-            do {
-                try await store.createTransfer(
-                    fromAccountId: from.id, toAccountId: to.id, amountCents: found.amount * 100,
-                    date: Transaction.yyyymmdd(from: found.date ?? Date()), notes: found.memo, cleared: true
-                )
-            } catch {
-                _ = RecentNotifications.settle(side)
-                throw error
+            guard !RecentNotifications.settle("\(own)|\(cents)") else { return }
+            let known = found.transfer.flatMap { transfer in
+                found.isIncome
+                    ? BankRule.accountId(bank: transfer.fromBank, number: transfer.fromNumber, in: rules)
+                    : BankRule.accountId(bank: transfer.toBank, number: transfer.toNumber, in: rules)
+            }.flatMap { $0 == own ? nil : $0 }
+            var other = known
+            if let half = HalfTransfer.take(completing: cents, in: own, other: known, budgetId: store.currentBudgetId),
+               try await store.completeTransfer(half, with: own) {
+                other = half.accountId
+            } else if let known, open.contains(where: { $0.id == known }) {
+                // Left before writing, as the other bank can report while this runs.
+                let side = "\(known)|\(-cents)"
+                RecentNotifications.expect(side)
+                do {
+                    try await store.createTransfer(
+                        fromAccountId: found.isIncome ? known : own, toAccountId: found.isIncome ? own : known,
+                        amountCents: abs(cents), date: Transaction.yyyymmdd(from: found.date ?? Date()),
+                        notes: found.memo, cleared: true
+                    )
+                } catch {
+                    _ = RecentNotifications.settle(side)
+                    throw error
+                }
+            } else {
+                other = nil
             }
-            await store.flushPendingSync()
-            await TransactionLogNotifier.notifySuccess(
-                payee: "\(from.name) → \(to.name)", amountCents: found.amount * 100, currencyCode: store.currencyCode,
-                narrowSymbol: store.useNarrowCurrencySymbol, numberFormat: store.numberFormat
-            )
-            return
+            if let otherAccount = open.first(where: { $0.id == other }) {
+                let (from, to) = found.isIncome ? (otherAccount, ownAccount) : (ownAccount, otherAccount)
+                await store.flushPendingSync()
+                await TransactionLogNotifier.notifySuccess(
+                    payee: "\(from.name) → \(to.name)", amountCents: abs(cents), currencyCode: store.currencyCode,
+                    narrowSymbol: store.useNarrowCurrencySymbol, numberFormat: store.numberFormat
+                )
+                return
+            }
         }
 
         let payee = BankRule.knownPayee(
@@ -100,7 +114,31 @@ struct LogBankNotificationIntent: AppIntent {
         ) {
             log.category = CategoryEntity(id: category.id, name: category.name)
         }
+        let id = UUID().uuidString
+        log.transactionId = id
         _ = try await log.perform(using: store)
+        if isOwn {
+            HalfTransfer.remember(HalfTransfer(
+                transactionId: id, budgetId: store.currentBudgetId, accountId: own, cents: cents, at: Date()
+            ))
+        }
+    }
+}
+
+extension BudgetStore {
+    /// Turns the side already logged into a transfer with `accountId`. False
+    /// when it was deleted, edited or paired by hand since.
+    func completeTransfer(_ half: HalfTransfer, with accountId: String) async throws -> Bool {
+        guard let logged = try await databaseForLogger?.fetchTransaction(id: half.transactionId),
+              logged.transferId == nil, !logged.isParent,
+              logged.accountId == half.accountId, logged.amount == half.cents else { return false }
+        try await saveTransaction(TransactionForm(
+            accountId: logged.accountId, type: .transfer,
+            amount: SplitEntryMath.amountString(fromCents: abs(logged.amount)), payeeName: "",
+            transferToAccountId: accountId, notes: logged.notes ?? "",
+            date: Transaction.date(fromYYYYMMDD: logged.date), cleared: logged.cleared
+        ), editing: logged)
+        return true
     }
 }
 
@@ -149,9 +187,9 @@ struct LogDescribedTransactionIntent: AppIntent {
 /// A push and its repeat, or an automation run twice, must not log twice.
 enum RecentNotifications {
     private static let key = "recentBankNotifications"
-    // ponytail: identical text within two minutes is a repeat. Bank texts carry
+    // ponytail: identical text within half a minute is a repeat. Bank texts carry
     // a time or balance, so two real payments only collide on sparse wallet texts.
-    static let window: TimeInterval = 120
+    static let window: TimeInterval = 30
 
     @MainActor
     static func claim(_ text: String, now: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
@@ -169,6 +207,21 @@ enum RecentNotifications {
         var recent = load(defaults)
         recent[hash(text)] = nil
         defaults.set(recent, forKey: key)
+    }
+
+    @MainActor private static var last: Task<Void, any Error>?
+
+    /// One at a time: both banks can report a transfer in the same second, and
+    /// the second has to see what the first wrote.
+    @MainActor
+    static func inTurn(_ work: @escaping @MainActor () async throws -> Void) async throws {
+        let previous = last
+        let task = Task { @MainActor in
+            _ = await previous?.result
+            try await work()
+        }
+        last = task
+        try await task.value
     }
 
     private static let transfersKey = "recentOwnTransfers"

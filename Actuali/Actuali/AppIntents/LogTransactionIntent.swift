@@ -51,6 +51,9 @@ struct LogTransactionIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Show Confirmation"), default: false)
     var showConfirmation: Bool
 
+    /// Set by callers that need to find the row again.
+    var transactionId: String?
+
     init() {}
 
     init(showConfirmation: Bool) {
@@ -236,7 +239,8 @@ struct LogTransactionIntent: AppIntent {
                 notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
                 date: resolvedDate,
                 cleared: cleared,
-                categoryId: categoryId
+                categoryId: categoryId,
+                transactionId: transactionId
             )
 
             // An inactive budget's local CRDT messages remain queued until

@@ -236,6 +236,46 @@ struct VietnameseCaptureTests {
         #expect(BankRule.knownPayee("", among: known) == "")
     }
 
+    @Test func ownNameIsTheOtherPartysNotTheSendersNote() {
+        func found(_ payee: String, _ memo: String, income: Bool) -> BankNotificationParser.Transaction {
+            .init(amount: 2000, isIncome: income, payee: payee, memo: memo)
+        }
+        let me = "Trần Thị Mai, MAI TRAN"
+        #expect(found("TRAN THI MAI", "", income: false).isOwn(names: me))
+        #expect(found("Tran Thi Mai", "", income: true).isOwn(names: me))
+        #expect(found("", "MBCT TRAN THI MAI chuyen tien", income: true).isOwn(names: me))
+        #expect(!found("LE VAN NAM", "TRAN THI MAI chuyen tien", income: false).isOwn(names: me))
+        #expect(!found("TRAN THI MAIA", "", income: true).isOwn(names: me))
+        #expect(!found("TRAN THI MAI", "", income: true).isOwn(names: ""))
+    }
+
+    @Test func theSecondBankFindsTheFirstOnesHalf() throws {
+        let suite = "VietnameseCaptureTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date(timeIntervalSince1970: 1_797_000_000)
+        func take(_ cents: Int, _ account: String, other: String? = nil, budget: String? = "b", after: TimeInterval = 60) -> String? {
+            HalfTransfer.take(
+                completing: cents, in: account, other: other, budgetId: budget,
+                now: now.addingTimeInterval(after), defaults: defaults
+            )?.transactionId
+        }
+        for id in ["t1", "t2"] {
+            HalfTransfer.remember(
+                HalfTransfer(transactionId: id, budgetId: "b", accountId: "mb", cents: -200_000, at: now), defaults: defaults
+            )
+        }
+        #expect(take(200_000, "mb") == nil)
+        #expect(take(-200_000, "momo") == nil)
+        #expect(take(300_000, "momo") == nil)
+        #expect(take(200_000, "momo", other: "vcb") == nil)
+        #expect(take(200_000, "momo", budget: "other") == nil)
+        #expect(take(200_000, "momo") == "t1")
+        #expect(take(200_000, "momo", after: 4000) == nil)
+        #expect(take(200_000, "momo", other: "mb") == "t2")
+        #expect(take(200_000, "momo") == nil)
+    }
+
     @Test func aTransferToSomeoneElseIsNotOnesOwn() throws {
         let other = vcbOut.replacingOccurrences(of: "0987654321 TRAN THI MAI", with: "0987654321 LE VAN NAM")
         let found = try #require(BankRule.match(other, in: rules)?.found)

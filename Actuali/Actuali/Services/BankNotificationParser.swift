@@ -13,6 +13,19 @@ enum BankNotificationParser {
         var memo: String
         var date: Date?
         var transfer: Transfer?
+
+        /// Whether the other party is the user. `names` is their name as banks
+        /// write it, comma separated.
+        func isOwn(names: String) -> Bool {
+            if let transfer, transfer.isOwn {
+                return true
+            }
+            // Banks fill the note with the sender's name, so it only tells who
+            // paid when money came in, and only if nothing else does.
+            let party = isIncome && transfer == nil ? "\(payee) | \(memo)" : payee
+            let folded = String(VietnameseText.fold(party))
+            return BankRule.words(names).contains { BankRule.offset(of: $0, in: folded) != nil }
+        }
     }
 
     /// "CT tu 0123 NGUYEN VAN A toi 0456 NGUYEN VAN A tai MB", as interbank

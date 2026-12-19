@@ -101,6 +101,26 @@ struct BudgetStoreConvertToTransferTests {
         }
     }
 
+    @Test func aSecondBanksReportCompletesTheTransfer() async throws {
+        let (database, path) = try await makeDatabase()
+        defer { cleanup(path) }
+        let store = try await makeStore(database: database)
+        _ = try seedImported(into: database)
+        var half = HalfTransfer(transactionId: "tx-imported", budgetId: nil, accountId: "acct-checking", cents: -100, at: Date())
+        #expect(try await !store.completeTransfer(half, with: "acct-card"))
+        half.cents = -25000
+        #expect(try await store.completeTransfer(half, with: "acct-card"))
+
+        let all = try rows(path: path)
+        #expect(all.count == 2)
+        let partner = try #require(all.first { $0["id"] as String != "tx-imported" })
+        #expect(partner["acct"] == "acct-card")
+        #expect(partner["amount"] == 25000)
+        #expect(partner["transferred_id"] == "tx-imported")
+        // Already a transfer: a third report must not pair it again.
+        #expect(try await !store.completeTransfer(half, with: "acct-card"))
+    }
+
     @Test func convertingAnImportedOutflowPairsItWithANewLeg() async throws {
         let (database, path) = try await makeDatabase()
         defer { cleanup(path) }

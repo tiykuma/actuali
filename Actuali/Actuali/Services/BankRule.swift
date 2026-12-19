@@ -90,14 +90,14 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
         Self.words(keywords).compactMap { Self.offset(of: $0, in: foldedText) }.min()
     }
 
-    private static func offset(of word: String, in foldedText: String) -> Int? {
+    static func offset(of word: String, in foldedText: String) -> Int? {
         let plain = NSRegularExpression.escapedPattern(for: String(VietnameseText.fold(word)))
         // Digits may follow a mask ("xxxx1234"), so only their end is a boundary.
         let start = word.first?.isNumber == true ? "" : #"(?<![\p{L}\d])"#
         return VietnameseText.groups(start + plain + #"(?![\p{L}\d])"#, in: foldedText)?.range.lowerBound
     }
 
-    private static func words(_ list: String) -> [String] {
+    static func words(_ list: String) -> [String] {
         list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
@@ -162,6 +162,54 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
     static func save(_ rules: [BankRule], budgetId: String?, defaults: UserDefaults = .standard) {
         guard let budgetId, let data = try? JSONEncoder().encode(rules) else { return }
         defaults.set(data, forKey: "bankRules.\(budgetId)")
+    }
+}
+
+/// The user's own name, by which money moved between their accounts is told
+/// from money spent or earned.
+enum OwnNames {
+    static let key = "bankNotificationOwnNames"
+}
+
+/// One side of an own transfer whose other account the bank didn't say. It is
+/// logged as an ordinary transaction until the other bank reports it too.
+struct HalfTransfer: Codable, Equatable {
+    var transactionId: String
+    var budgetId: String?
+    var accountId: String
+    /// Signed, negative when money left `accountId`.
+    var cents: Int
+    var at: Date
+
+    private static let key = "halfBankTransfers"
+
+    static func remember(_ half: HalfTransfer, defaults: UserDefaults = .standard) {
+        save(load(half.at, defaults) + [half], defaults)
+    }
+
+    /// Takes the side that `cents` in `accountId` completes: the same amount
+    /// the other way in another account, `other` if that is known.
+    static func take(
+        completing cents: Int, in accountId: String, other: String?, budgetId: String?,
+        now: Date = Date(), defaults: UserDefaults = .standard
+    ) -> HalfTransfer? {
+        var halves = load(now, defaults)
+        guard let index = halves.firstIndex(where: {
+            $0.cents == -cents && $0.accountId != accountId && $0.budgetId == budgetId
+                && (other == nil || $0.accountId == other)
+        }) else { return nil }
+        let half = halves.remove(at: index)
+        save(halves, defaults)
+        return half
+    }
+
+    private static func load(_ now: Date, _ defaults: UserDefaults) -> [HalfTransfer] {
+        let saved = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([HalfTransfer].self, from: $0) } ?? []
+        return saved.filter { abs(now.timeIntervalSince($0.at)) < RecentNotifications.transferWindow }
+    }
+
+    private static func save(_ halves: [HalfTransfer], _ defaults: UserDefaults) {
+        defaults.set(try? JSONEncoder().encode(halves), forKey: key)
     }
 }
 

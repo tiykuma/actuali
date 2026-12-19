@@ -6,6 +6,7 @@ struct BankRulesView: View {
     @State private var rules: [BankRule] = []
     @State private var unread: [String] = []
     @State private var editing: BankRule?
+    @AppStorage(OwnNames.key) private var ownNames = ""
 
     var body: some View {
         List {
@@ -38,6 +39,17 @@ struct BankRulesView: View {
                 .accessibilityIdentifier("bankRules.add")
             } footer: {
                 Text(String(localized: "Each rule says which notifications are a bank's, how to read the amount, and which account it goes to. In Shortcuts, pass the app name and body to Log Bank Notification and leave its account empty."))
+            }
+
+            Section {
+                TextField(String(localized: "Your Name"), text: $ownNames)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.characters)
+                    .accessibilityIdentifier("bankRules.ownNames")
+            } header: {
+                Text(String(localized: "Own Transfers"))
+            } footer: {
+                Text(String(localized: "Your full name as banks write it. When two of your banks report the same amount going out and coming in under this name within 30 minutes, it becomes one transfer."))
             }
 
             if !unread.isEmpty {

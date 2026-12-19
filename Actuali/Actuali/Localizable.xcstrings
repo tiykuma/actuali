@@ -1,6 +1,144 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Your Name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Name"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su nombre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre nom"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo nome"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je naam"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu nome"
+          }
+        }
+      }
+    },
+    "Own Transfers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Umbuchungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own Transfers"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferencias propias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virements internes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasferimenti tra conti propri"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigen overboekingen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferências próprias"
+          }
+        }
+      }
+    },
+    "Your full name as banks write it. When two of your banks report the same amount going out and coming in under this name within 30 minutes, it becomes one transfer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein voller Name, wie Banken ihn schreiben. Melden zwei deiner Banken unter diesem Namen innerhalb von 30 Minuten denselben Betrag als Ausgang und Eingang, wird daraus eine Umbuchung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your full name as banks write it. When two of your banks report the same amount going out and coming in under this name within 30 minutes, it becomes one transfer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su nombre completo tal como lo escriben los bancos. Si dos de sus bancos informan del mismo importe de salida y de entrada con este nombre en 30 minutos, se registra como una sola transferencia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre nom complet tel que les banques l’écrivent. Si deux de vos banques signalent le même montant sortant et entrant à ce nom en 30 minutes, il devient un seul virement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo nome completo come lo scrivono le banche. Se due tue banche segnalano lo stesso importo in uscita e in entrata con questo nome entro 30 minuti, diventa un solo trasferimento."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je volledige naam zoals banken die schrijven. Als twee van je banken binnen 30 minuten onder deze naam hetzelfde bedrag af- en bijschrijven, wordt het één overboeking."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu nome completo como os bancos escrevem. Quando dois dos seus bancos informam o mesmo valor saindo e entrando com este nome em até 30 minutos, vira uma única transferência."
+          }
+        }
+      }
+    },
     "Default Category" : {
       "localizations" : {
         "de" : {
