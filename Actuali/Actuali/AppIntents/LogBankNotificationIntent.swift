@@ -36,8 +36,11 @@ struct LogBankNotificationIntent: AppIntent {
             UnreadNotifications.add(text)
             return .result()
         }
-        let key = "\(account?.id ?? "")|\(text)"
-        guard RecentNotifications.claim(key) else { return .result() }
+        let key = RecentNotifications.key(for: text, accountId: own)
+        // A text with a date also has the time and balance, so it can't recur.
+        guard RecentNotifications.claim(key, within: found.date == nil ? 30 : RecentNotifications.longestWindow) else {
+            return .result()
+        }
         do {
             try await RecentNotifications.inTurn {
                 try await log(found, own: own, categoryId: match?.rule.categoryId, rules: rules, store: store)
@@ -187,14 +190,23 @@ struct LogDescribedTransactionIntent: AppIntent {
 /// A push and its repeat, or an automation run twice, must not log twice.
 enum RecentNotifications {
     private static let key = "recentBankNotifications"
-    // ponytail: identical text within half a minute is a repeat. Bank texts carry
-    // a time or balance, so two real payments only collide on sparse wallet texts.
-    static let window: TimeInterval = 30
+    static let longestWindow: TimeInterval = 3600
+
+    /// One notification, however it was passed on: two automations can word it
+    /// differently (with or without the app's name or title) or name the
+    /// account in only one, but the numbers are the bank's.
+    // ponytail: wallet texts hold little but the amount, so two equal payments
+    // within their short window count as one.
+    static func key(for text: String, accountId: String) -> String {
+        "\(accountId)|\(text.split { !$0.isNumber }.joined(separator: " "))"
+    }
 
     @MainActor
-    static func claim(_ text: String, now: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
-        var recent = load(defaults).filter { abs(now.timeIntervalSince1970 - $0.value) < window }
-        let isNew = recent[hash(text)] == nil
+    static func claim(
+        _ text: String, within window: TimeInterval, now: Date = Date(), defaults: UserDefaults = .standard
+    ) -> Bool {
+        var recent = load(defaults).filter { abs(now.timeIntervalSince1970 - $0.value) < longestWindow }
+        let isNew = recent[hash(text)].map { abs(now.timeIntervalSince1970 - $0) >= window } ?? true
         if isNew {
             recent[hash(text)] = now.timeIntervalSince1970
         }

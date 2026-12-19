@@ -72,12 +72,26 @@ struct VietnameseCaptureTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let now = Date()
-        #expect(RecentNotifications.claim("a", now: now, defaults: defaults))
-        #expect(!RecentNotifications.claim("a", now: now.addingTimeInterval(5), defaults: defaults))
-        #expect(RecentNotifications.claim("b", now: now, defaults: defaults))
-        #expect(RecentNotifications.claim("a", now: now.addingTimeInterval(300), defaults: defaults))
+        func claim(_ text: String, within window: TimeInterval = 30, after: TimeInterval = 0) -> Bool {
+            RecentNotifications.claim(text, within: window, now: now.addingTimeInterval(after), defaults: defaults)
+        }
+        #expect(claim("a"))
+        #expect(!claim("a", after: 5))
+        #expect(claim("b"))
+        #expect(!claim("b", within: 3600, after: 300))
+        #expect(claim("a", after: 300))
         RecentNotifications.release("a", defaults: defaults)
-        #expect(RecentNotifications.claim("a", now: now.addingTimeInterval(301), defaults: defaults))
+        #expect(claim("a", after: 301))
+    }
+
+    @Test func twoAutomationsForOneNotificationShareAKey() {
+        let body = "TK 03xxx789|GD: -2,000VND 20/12/26 00:13 |SD: 480,803VND|DEN: TRAN THI MAI - PSP123|ND: TRAN THI MAI chuyen tien"
+        func key(_ text: String, _ account: String = "mb") -> String {
+            RecentNotifications.key(for: text, accountId: account)
+        }
+        #expect(key(body) == key("MB Bank\nThông báo biến động số dư\n" + body))
+        #expect(key(body) != key(body, "tp"))
+        #expect(key(body) != key(body.replacingOccurrences(of: "480,803", with: "478,803")))
     }
 
     // MARK: - Bills
