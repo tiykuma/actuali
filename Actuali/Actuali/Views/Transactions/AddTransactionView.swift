@@ -1508,7 +1508,7 @@ struct AddTransactionView: View {
             reviewButton("chevron.right", "Next", id: "forward", disabled: !review.canGoForward) {
                 await leaveReview(review, by: .forward)
             }
-            Text("\(review.position) of \(review.count)")
+            Text("\(review.position.formatted()) of \(review.count.formatted())")
                 .font(.headline.monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
