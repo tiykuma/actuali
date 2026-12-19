@@ -16,6 +16,8 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
     /// Optional. Without them the payee and note are worked out from the text.
     var payeePattern = ""
     var notesPattern = ""
+    /// For expenses nothing else can place. Nil leaves them uncategorized.
+    var categoryId: String?
     /// The notification the rule was written against, kept to test changes on.
     var sample = ""
 
@@ -71,6 +73,17 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
             words(rule.keywords).contains { $0.count >= 4 && $0.allSatisfy(\.isNumber) && number.hasSuffix($0) }
         }.map(\.accountId))
         return numbered.count == 1 ? numbered.first : nil
+    }
+
+    /// The payee already in the budget that a bank means. Banks drop accents, so
+    /// "NGUYEN VAN AN" is "Nguyễn Văn An", unless several names fit.
+    static func knownPayee(_ name: String, among names: [String]) -> String {
+        if names.contains(where: { $0.lowercased() == name.lowercased() }) || !name.allSatisfy(\.isASCII) {
+            return name
+        }
+        let plain = VietnameseText.fold(name)
+        let matches = names.filter { VietnameseText.fold($0) == plain }
+        return matches.count == 1 ? matches[0] : name
     }
 
     private func offset(in foldedText: String) -> Int? {

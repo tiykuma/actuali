@@ -131,10 +131,20 @@ private struct BankRuleEditor: View {
                         }
                     }
                     .accessibilityIdentifier("bankRule.account")
+                    NavigationLink {
+                        CategoryPickerView(selectedCategoryId: $rule.categoryId)
+                    } label: {
+                        LabeledContent(
+                            String(localized: "Default Category"),
+                            value: budgetStore.categoryGroups.flatMap(\.categories).first { $0.id == rule.categoryId }?.name
+                                ?? String(localized: "Uncategorized")
+                        )
+                    }
+                    .accessibilityIdentifier("bankRule.category")
                 } header: {
                     Text(String(localized: "Bank"))
                 } footer: {
-                    Text(String(localized: "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each."))
+                    Text(String(localized: "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each. The default category is for expenses that neither the payee's history nor Apple Intelligence can place."))
                 }
 
                 Section {
@@ -203,7 +213,7 @@ private struct BankRuleEditor: View {
                 )
                 .accessibilityIdentifier("bankRule.result")
                 if !match.found.payee.isEmpty {
-                    LabeledContent(String(localized: "Payee"), value: match.found.payee)
+                    LabeledContent(String(localized: "Payee"), value: MerchantNormalizer.normalize(match.found.payee))
                 }
                 if !match.found.memo.isEmpty {
                     LabeledContent(String(localized: "Notes"), value: match.found.memo)

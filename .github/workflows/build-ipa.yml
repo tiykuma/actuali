@@ -45,7 +45,9 @@ jobs:
             echo "::warning::iOS $SDK SDK: built WITHOUT Siri AI (needs 27.3)"
           fi
 
+      # Short of the job's limit, so a hang still leaves its log.
       - name: Test
+        timeout-minutes: 35
         run: |
           set -o pipefail
           SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
@@ -65,7 +67,9 @@ jobs:
             -only-testing:ActualiTests/LogTransactionIntentTests \
             -only-testing:ActualiTests/TransactionLoggerSyncOutcomeTests \
             -only-testing:ActualiTests/CurrencyAmountFormatTests \
-            | xcbeautify --quiet
+            -only-testing:ActualiTests/BudgetStoreSaveTransactionTests \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 \
+            | xcbeautify
 
   ipa:
     runs-on: xcode-27

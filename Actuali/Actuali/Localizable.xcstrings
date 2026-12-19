@@ -1,6 +1,52 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Default Category" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardkategorie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default Category"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoría predeterminada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégorie par défaut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoria predefinita"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standaardcategorie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoria padrão"
+          }
+        }
+      }
+    },
     "Add Bank" : {
       "localizations" : {
         "de" : {
@@ -921,48 +967,48 @@
         }
       }
     },
-    "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each." : {
+    "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each. The default category is for expenses that neither the payee's history nor Apple Intelligence can place." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wörter aus den Mitteilungen dieser Bank, durch Kommas getrennt. Füge auch Kurznamen hinzu, damit Umbuchungen zwischen deinen Konten erkannt werden. Bei zwei Konten einer Bank nimm jeweils die letzten Ziffern."
+            "value" : "Wörter aus den Mitteilungen dieser Bank, durch Kommas getrennt. Füge auch Kurznamen hinzu, damit Umbuchungen zwischen deinen Konten erkannt werden. Bei zwei Konten einer Bank nimm jeweils die letzten Ziffern. Die Standardkategorie gilt für Ausgaben, die weder der Verlauf des Empfängers noch Apple Intelligence zuordnen kann."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each."
+            "value" : "Words that appear in this bank's notifications, separated by commas. Add its short names too, so transfers between your own accounts are recognized. For two accounts at one bank, use the last digits of each. The default category is for expenses that neither the payee's history nor Apple Intelligence can place."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Palabras que aparecen en las notificaciones de este banco, separadas por comas. Añada también sus nombres cortos para reconocer transferencias entre sus cuentas. Si tiene dos cuentas en un banco, use los últimos dígitos de cada una."
+            "value" : "Palabras que aparecen en las notificaciones de este banco, separadas por comas. Añada también sus nombres cortos para reconocer transferencias entre sus cuentas. Si tiene dos cuentas en un banco, use los últimos dígitos de cada una. La categoría predeterminada es para gastos que ni el historial del beneficiario ni Apple Intelligence pueden clasificar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mots présents dans les notifications de cette banque, séparés par des virgules. Ajoutez aussi ses noms courts pour reconnaître les virements entre vos comptes. Pour deux comptes dans une même banque, utilisez les derniers chiffres de chacun."
+            "value" : "Mots présents dans les notifications de cette banque, séparés par des virgules. Ajoutez aussi ses noms courts pour reconnaître les virements entre vos comptes. Pour deux comptes dans une même banque, utilisez les derniers chiffres de chacun. La catégorie par défaut sert aux dépenses que ni l’historique du bénéficiaire ni Apple Intelligence ne peuvent classer."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parole presenti nelle notifiche di questa banca, separate da virgole. Aggiungi anche i nomi brevi, così vengono riconosciuti i trasferimenti tra i tuoi conti. Per due conti nella stessa banca, usa le ultime cifre di ciascuno."
+            "value" : "Parole presenti nelle notifiche di questa banca, separate da virgole. Aggiungi anche i nomi brevi, così vengono riconosciuti i trasferimenti tra i tuoi conti. Per due conti nella stessa banca, usa le ultime cifre di ciascuno. La categoria predefinita vale per le spese che né lo storico del beneficiario né Apple Intelligence riescono a classificare."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Woorden uit de meldingen van deze bank, gescheiden door komma’s. Voeg ook korte namen toe, zodat overboekingen tussen je eigen rekeningen worden herkend. Gebruik bij twee rekeningen bij één bank de laatste cijfers van elk."
+            "value" : "Woorden uit de meldingen van deze bank, gescheiden door komma’s. Voeg ook korte namen toe, zodat overboekingen tussen je eigen rekeningen worden herkend. Gebruik bij twee rekeningen bij één bank de laatste cijfers van elk. De standaardcategorie is voor uitgaven die noch de geschiedenis van de begunstigde, noch Apple Intelligence kan plaatsen."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Palavras que aparecem nas notificações deste banco, separadas por vírgulas. Adicione também os nomes curtos, para reconhecer transferências entre suas contas. Para duas contas no mesmo banco, use os últimos dígitos de cada uma."
+            "value" : "Palavras que aparecem nas notificações deste banco, separadas por vírgulas. Adicione também os nomes curtos, para reconhecer transferências entre suas contas. Para duas contas no mesmo banco, use os últimos dígitos de cada uma. A categoria padrão é para despesas que nem o histórico do beneficiário nem a Apple Intelligence conseguem classificar."
           }
         }
       }

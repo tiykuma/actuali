@@ -206,6 +206,36 @@ struct VietnameseCaptureTests {
         #expect(UnreadNotifications.load(defaults: defaults).isEmpty)
     }
 
+    @Test func aRuleSavedBeforeDefaultCategoriesStillLoads() throws {
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","keywords":"MB","accountId":"mb","amountPattern":"x","incomeWords":"","payeePattern":"","notesPattern":"","sample":""}"#
+        let rule = try JSONDecoder().decode(BankRule.self, from: Data(old.utf8))
+        #expect(rule.keywords == "MB")
+        #expect(rule.categoryId == nil)
+    }
+
+    @Test func mbNamesTheOtherPartyOutsideTheNote() {
+        let rule = BankRule(
+            keywords: "MB, 03xxx789", accountId: "mb", amountPattern: #"GD:\s*([+-])\s*([\d.,]+)"#,
+            payeePattern: #"(?:DEN|TU):\s*([^|]+?)\s*-\s*\d|ND:\s*([^|]+)"#,
+            notesPattern: #"ND:\s*(?:MBCT\s+)?([^|]+?)(?:\s+\w+/\d+)?\s*$"#
+        )
+        let text = "Thông báo biến động số dư\nTK 03xxx789|GD: -3,000VND 20/12/26 00:05 |SD: 484,803VND|DEN: TRAN THI MAI - 00987654321|ND: MBCT TRAN THI MAI chuyen tien S2ABCDEF/012345"
+        let found = BankRule.match(text, in: [rule])?.found
+        #expect(found?.amount == 3000)
+        #expect(found?.isIncome == false)
+        #expect(found?.payee == "TRAN THI MAI")
+        #expect(found?.memo == "TRAN THI MAI chuyen tien")
+    }
+
+    @Test func aBanksUnaccentedPayeeFindsTheKnownOne() {
+        let known = ["Nguyễn Văn An", "Lân", "Lan Anh", "Lần"]
+        #expect(BankRule.knownPayee("NGUYEN VAN AN", among: known) == "Nguyễn Văn An")
+        #expect(BankRule.knownPayee("LAN", among: known) == "LAN")
+        #expect(BankRule.knownPayee("Nguyên Văn An", among: known) == "Nguyên Văn An")
+        #expect(BankRule.knownPayee("lan anh", among: known) == "lan anh")
+        #expect(BankRule.knownPayee("", among: known) == "")
+    }
+
     @Test func aTransferToSomeoneElseIsNotOnesOwn() throws {
         let other = vcbOut.replacingOccurrences(of: "0987654321 TRAN THI MAI", with: "0987654321 LE VAN NAM")
         let found = try #require(BankRule.match(other, in: rules)?.found)

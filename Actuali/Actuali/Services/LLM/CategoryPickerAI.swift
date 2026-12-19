@@ -48,21 +48,26 @@ enum CategoryPickerAI {
 extension BudgetStore {
     /// A category for an expense the budget can't place by itself. Nil when
     /// the payee's history or a rule already decides, so those keep winning.
-    func pickedCategory(payee: String, notes: String, cents: Int, accountId: String?, date: Date?) async -> Category? {
+    /// `defaultId` is for what is left once the model has no answer either.
+    func pickedCategory(
+        payee: String, notes: String, cents: Int, accountId: String?, date: Date?, defaultId: String? = nil
+    ) async -> Category? {
         await ensureBudgetReady()
-        let description = [payee, notes].filter { !$0.isEmpty }.joined(separator: "\n")
-        guard description.contains(where: \.isLetter),
-              let accountId = accountId ?? defaultAccountId, !offBudgetAccountIds.contains(accountId),
-              AppleIntelligenceClient.unavailableReason == nil else { return nil }
+        guard let accountId = accountId ?? defaultAccountId, !offBudgetAccountIds.contains(accountId) else { return nil }
         let form = TransactionForm(
             accountId: accountId, type: .expense, amount: SplitEntryMath.amountString(fromCents: cents),
             payeeName: payee, notes: notes, date: date ?? Date(), cleared: true
         )
         guard let known = try? await automaticCategoryPreview(for: form), known.resultCategoryId == nil else { return nil }
+        let categories = categoryGroups.flatMap(\.categories)
         let offered = aiCategories()
-        guard !offered.isEmpty, let prompt = try? CategoryPickerAI.prompt(for: description, categories: offered),
+        let description = [payee, notes].filter { !$0.isEmpty }.joined(separator: "\n")
+        guard description.contains(where: \.isLetter), AppleIntelligenceClient.unavailableReason == nil,
+              !offered.isEmpty, let prompt = try? CategoryPickerAI.prompt(for: description, categories: offered),
               let reply = try? await AppleIntelligenceClient().complete(prompt),
-              let id = CategoryPickerAI.decode(reply.text, categories: offered) else { return nil }
-        return categoryGroups.flatMap(\.categories).first { $0.id == id }
+              let id = CategoryPickerAI.decode(reply.text, categories: offered) else {
+            return categories.first { $0.id == defaultId }
+        }
+        return categories.first { $0.id == id }
     }
 }

@@ -242,6 +242,34 @@ struct BudgetStoreSaveTransactionTests {
         #expect(historyOnly.resultCategoryId == "cat-gifts")
     }
 
+    @Test func aBankRulesDefaultCategoryIsOnlyForWhatNothingElsePlaces() async throws {
+        let (database, path) = try await makeTestDatabase(TestSchema.core + [TestSchema.rules])
+        defer { cleanup(path) }
+        let store = try await makeTestStore(database: database)
+        store.payees = [payee(id: "payee-7", name: "7 11")]
+        store.categoryGroups = [CategoryGroup(id: "g", name: "Expenses", isIncome: false, hidden: false, sortOrder: 0, categories: [
+            Category(id: "cat-dining", name: "Dining", groupId: "g", isIncome: false, hidden: false, sortOrder: 0),
+        ])]
+        try await database.dbQueueForTesting.write { db in
+            try db.execute(sql: "INSERT INTO payees (id, name) VALUES ('payee-7', '7 11')")
+            try db.execute(sql: """
+            INSERT INTO transactions (id, acct, category, amount, description, date, tombstone)
+            VALUES ('previous', 'acct-1', 'cat-gifts', -500, 'payee-7', 20260913, 0)
+            """)
+        }
+
+        // Digits only, which the model is never asked about.
+        func picked(_ payee: String, _ defaultId: String?) async -> String? {
+            await store.pickedCategory(
+                payee: payee, notes: "", cents: 500, accountId: "acct-1", date: nil, defaultId: defaultId
+            )?.id
+        }
+        #expect(await picked("42", "cat-dining") == "cat-dining")
+        #expect(await picked("42", nil) == nil)
+        #expect(await picked("42", "deleted") == nil)
+        #expect(await picked("7 11", "cat-dining") == nil)
+    }
+
     @Test func payeeHistoryOffSkipsHistoryButKeepsRules() async throws {
         let (database, path) = try await makeTestDatabase(TestSchema.core + [TestSchema.rules])
         defer { cleanup(path) }

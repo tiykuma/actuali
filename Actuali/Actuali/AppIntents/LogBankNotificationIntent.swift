@@ -39,7 +39,7 @@ struct LogBankNotificationIntent: AppIntent {
         let key = "\(account?.id ?? "")|\(text)"
         guard RecentNotifications.claim(key) else { return .result() }
         do {
-            try await log(found, own: own, rules: rules, store: store)
+            try await log(found, own: own, categoryId: match?.rule.categoryId, rules: rules, store: store)
         } catch {
             RecentNotifications.release(key)
             throw error
@@ -49,7 +49,8 @@ struct LogBankNotificationIntent: AppIntent {
 
     @MainActor
     private func log(
-        _ found: BankNotificationParser.Transaction, own: String, rules: [BankRule], store: BudgetStore
+        _ found: BankNotificationParser.Transaction, own: String, categoryId: String?,
+        rules: [BankRule], store: BudgetStore
     ) async throws {
         let open = await store.accountsForIntent().filter { !$0.closed }
         if let transfer = found.transfer, transfer.isOwn,
@@ -82,16 +83,20 @@ struct LogBankNotificationIntent: AppIntent {
             return
         }
 
+        let payee = BankRule.knownPayee(
+            found.payee, among: store.payees.filter { $0.transferAccountId == nil && !$0.tombstone }.map(\.name)
+        )
         var log = LogTransactionIntent()
         // Even if since closed: that has to fail loudly, not land in another account.
         log.account = AccountEntity(id: own, name: open.first { $0.id == own }?.name ?? "")
         log.amount = String(found.amount)
-        log.payee = found.payee
+        log.payee = payee
         log.notes = found.memo
         log.date = found.date
         log.isIncome = found.isIncome
         if !found.isIncome, let category = await store.pickedCategory(
-            payee: found.payee, notes: found.memo, cents: found.amount * 100, accountId: own, date: found.date
+            payee: payee, notes: found.memo, cents: found.amount * 100, accountId: own, date: found.date,
+            defaultId: categoryId
         ) {
             log.category = CategoryEntity(id: category.id, name: category.name)
         }
