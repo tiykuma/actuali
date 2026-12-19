@@ -2,6 +2,8 @@
 # Build app Chi Tiêu trên Mac. Chạy:
 #   bash <(curl -fsSL https://raw.githubusercontent.com/tiykuma/actuali/main/dev/scripts/build-chi-tieu.sh)
 # Thêm --watch ở cuối để tự build lại mỗi khi có code mới (Ctrl + C để dừng).
+# --setup-sign "<thư mục có cert.p12 và cert.mobileprovision>": cài chứng chỉ, làm một lần.
+# --install: cài bản đã ký gần nhất vào iPhone đang cắm cáp.
 # Mọi thứ nằm trong ~/ChiTieuBuild, xóa thư mục đó là sạch.
 set -eo pipefail
 
@@ -19,6 +21,53 @@ fi
 
 mkdir -p "$DIR"
 cd "$DIR"
+PROFILE="$DIR/signing/profile.mobileprovision"
+
+if [ "${1:-}" = --setup-sign ]; then
+  [ -f "$2/cert.p12" ] && [ -f "$2/cert.mobileprovision" ] || { echo "Không thấy cert.p12 và cert.mobileprovision trong: $2"; exit 1; }
+  # Mật khẩu chỉ đi từ bàn phím vào Keychain, không lưu ra file hay log.
+  read -rsp "Mật khẩu của file cert.p12 (không hiện khi gõ): " PASS
+  echo
+  KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
+  security import "$2/cert.p12" -k "$KEYCHAIN" -P "$PASS" -T /usr/bin/codesign
+  unset PASS
+  # Chứng chỉ trung gian của Apple; thiếu nó thì codesign không nhận chứng chỉ trên.
+  curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o wwdr.cer
+  security import wwdr.cer -k "$KEYCHAIN" 2>/dev/null || true
+  rm -f wwdr.cer
+  mkdir -p signing
+  chmod 700 signing
+  cp "$2/cert.mobileprovision" "$PROFILE"
+  echo "Đã cài chứng chỉ. Từ giờ build xong sẽ tự ký."
+  exit 0
+fi
+
+if [ "${1:-}" = --install ]; then
+  [ -d Signed/Payload ] || { echo "Chưa có bản đã ký."; exit 1; }
+  UDID=$(security cms -D -i "$PROFILE" | plutil -extract ProvisionedDevices.0 raw -)
+  xcrun devicectl device install app --device "$UDID" Signed/Payload/*.app
+  exit 0
+fi
+
+sign() {
+  local app plist=signing/profile.plist entitlements=signing/entitlements.plist identity
+  rm -rf Signed
+  mkdir Signed
+  cp -R Payload Signed/
+  app=$(echo Signed/Payload/*.app)
+  security cms -D -i "$PROFILE" > "$plist" || return 1
+  plutil -extract Entitlements xml1 -o "$entitlements" "$plist" || return 1
+  identity=$(plutil -extract DeveloperCertificates.0 raw "$plist" | base64 -D | shasum | cut -d' ' -f1) || return 1
+  cp "$PROFILE" "$app/embedded.mobileprovision"
+  xattr -cr "$app"
+  # Ký từ trong ra ngoài. App dùng nguyên bộ quyền của profile, như Ksign.
+  find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 2>/dev/null \
+    | xargs -0 -n1 codesign -f -s "$identity" || return 1
+  codesign -f -s "$identity" --entitlements "$entitlements" "$app" || return 1
+  codesign --verify --deep --strict "$app" || return 1
+  rm -f ChiTieu-signed.ipa
+  (cd Signed && zip -qry ../ChiTieu-signed.ipa Payload)
+}
 
 if [ "${1:-}" = --watch ]; then
   REPO=https://github.com/tiykuma/actuali.git
@@ -98,4 +147,12 @@ cd "$DIR"
 rm -f ChiTieu-unsigned.ipa
 zip -qry ChiTieu-unsigned.ipa Payload
 echo "Xong: $DIR/ChiTieu-unsigned.ipa"
-open -R ChiTieu-unsigned.ipa
+if [ ! -f "$PROFILE" ]; then
+  echo "Chưa cài chứng chỉ nên chưa ký (xem --setup-sign)."
+  open -R ChiTieu-unsigned.ipa
+elif sign 2>&1 | tee sign.log; then
+  echo "Đã ký: $DIR/ChiTieu-signed.ipa"
+  open -R ChiTieu-signed.ipa
+else
+  echo "Ký lỗi, bản chưa ký vẫn dùng được. Chi tiết: $DIR/sign.log"
+fi
