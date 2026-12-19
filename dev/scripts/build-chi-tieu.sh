@@ -3,7 +3,6 @@
 #   bash <(curl -fsSL https://raw.githubusercontent.com/tiykuma/actuali/main/dev/scripts/build-chi-tieu.sh)
 # Thêm --watch ở cuối để tự build lại mỗi khi có code mới (Ctrl + C để dừng).
 # --setup-sign "<thư mục có cert.p12 và cert.mobileprovision>": cài chứng chỉ, làm một lần.
-# --install: cài bản đã ký gần nhất vào iPhone đang cắm cáp.
 # Mọi thứ nằm trong ~/ChiTieuBuild, xóa thư mục đó là sạch.
 set -eo pipefail
 
@@ -22,33 +21,6 @@ fi
 mkdir -p "$DIR"
 cd "$DIR"
 PROFILE="$DIR/signing/profile.mobileprovision"
-
-if [ "${1:-}" = --setup-sign ]; then
-  [ -f "$2/cert.p12" ] && [ -f "$2/cert.mobileprovision" ] || { echo "Không thấy cert.p12 và cert.mobileprovision trong: $2"; exit 1; }
-  # Mật khẩu chỉ đi từ bàn phím vào Keychain, không lưu ra file hay log.
-  read -rsp "Mật khẩu của file cert.p12 (không hiện khi gõ): " PASS
-  echo
-  KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
-  security import "$2/cert.p12" -k "$KEYCHAIN" -P "$PASS" -T /usr/bin/codesign \
-    || { echo "Chưa cài được. Thường là do sai mật khẩu, chạy lại lệnh này để thử lại."; exit 1; }
-  unset PASS
-  # Chứng chỉ trung gian của Apple; thiếu nó thì codesign không nhận chứng chỉ trên.
-  curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o wwdr.cer
-  security import wwdr.cer -k "$KEYCHAIN" 2>/dev/null || true
-  rm -f wwdr.cer
-  mkdir -p signing
-  chmod 700 signing
-  cp "$2/cert.mobileprovision" "$PROFILE"
-  echo "Đã cài chứng chỉ. Từ giờ build xong sẽ tự ký."
-  exit 0
-fi
-
-if [ "${1:-}" = --install ]; then
-  [ -d Signed/Payload ] || { echo "Chưa có bản đã ký."; exit 1; }
-  UDID=$(security cms -D -i "$PROFILE" | plutil -extract ProvisionedDevices.0 raw -)
-  xcrun devicectl device install app --device "$UDID" Signed/Payload/*.app
-  exit 0
-fi
 
 sign() {
   local app plist=signing/profile.plist entitlements=signing/entitlements.plist identity
@@ -72,6 +44,42 @@ sign() {
   (cd Signed && zip -qry ../ChiTieu-signed.ipa Payload)
 }
 
+if [ "${1:-}" = --setup-sign ]; then
+  [ -f "$2/cert.p12" ] && [ -f "$2/cert.mobileprovision" ] || { echo "Không thấy cert.p12 và cert.mobileprovision trong: $2"; exit 1; }
+  KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
+  CERT_DIR=$2
+  SHA=$(security cms -D -i "$2/cert.mobileprovision" | plutil -extract DeveloperCertificates.0 raw - | base64 -D | shasum | cut -d' ' -f1)
+  import_p12() {
+    security import "$CERT_DIR/cert.p12" -k "$KEYCHAIN" -P "$1" -T /usr/bin/codesign >/dev/null 2>&1 || true
+    # Hỏi Keychain chứ không tin mã lỗi: cài lại lần hai cũng bị báo lỗi.
+    security find-identity -p codesigning "$KEYCHAIN" | grep -qi "$SHA"
+  }
+  # Mật khẩu đọc thẳng từ pass.txt đi kèm chứng chỉ, không in ra và không lưu chỗ khác.
+  # File có thể chỉ có mật khẩu, hoặc kèm nhãn kiểu "Pass: abc".
+  TEXT=$(tr -d '\000\r\377\376' < "$2/pass.txt" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -1) || TEXT=""
+  LAST_WORD=${TEXT##*[[:space:]:=]}
+  if ! { [ -n "$TEXT" ] && { import_p12 "$TEXT" || import_p12 "$LAST_WORD"; }; }; then
+    read -rsp "Không dùng được pass.txt. Gõ mật khẩu của cert.p12 (không hiện khi gõ): " TEXT
+    echo
+    import_p12 "$TEXT" || { echo "Chưa cài được, thường là do sai mật khẩu. Chạy lại lệnh này để thử lại."; exit 1; }
+  fi
+  unset TEXT LAST_WORD
+  # Chứng chỉ trung gian của Apple; thiếu nó thì codesign không nhận chứng chỉ trên.
+  curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o wwdr.cer
+  security import wwdr.cer -k "$KEYCHAIN" 2>/dev/null || true
+  rm -f wwdr.cer
+  mkdir -p signing
+  chmod 700 signing
+  cp "$2/cert.mobileprovision" "$PROFILE"
+  echo "Đã cài chứng chỉ. Từ giờ build xong sẽ tự ký."
+  if [ -d Payload ]; then
+    echo "Đang ký bản đã build sẵn. Nếu máy hỏi, nhập mật khẩu Mac rồi bấm Always Allow."
+    sign && open -R ChiTieu-signed.ipa && echo "Đã ký: $DIR/ChiTieu-signed.ipa"
+  fi
+  exit 0
+fi
+
+
 if [ "${1:-}" = --watch ]; then
   REPO=https://github.com/tiykuma/actuali.git
   [ -d src/.git ] || git clone -q "$REPO" src
@@ -87,7 +95,7 @@ if [ "${1:-}" = --watch ]; then
       # Chạy bản script của chính commit đó, phòng khi script cũng đổi.
       if git -C src show "$NEW:dev/scripts/build-chi-tieu.sh" > run.sh && bash run.sh; then
         echo "OK $NEW $(date '+%H:%M:%S')" > status.txt
-        osascript -e 'display notification "ChiTieu-unsigned.ipa đã sẵn sàng" with title "Build xong"' || true
+        osascript -e 'display notification "File IPA đã sẵn sàng trong ChiTieuBuild" with title "Build xong"' || true
       else
         echo "FAILED $NEW $(date '+%H:%M:%S')" > status.txt
         osascript -e 'display notification "Claude đọc được log, cứ nhắn Claude" with title "Build lỗi"' || true
