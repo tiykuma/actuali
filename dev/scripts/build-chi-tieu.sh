@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build app Chi Tiêu trên Mac. Chạy:
 #   bash <(curl -fsSL https://raw.githubusercontent.com/tiykuma/actuali/main/dev/scripts/build-chi-tieu.sh)
+# Thêm --watch ở cuối để tự build lại mỗi khi có code mới (Ctrl + C để dừng).
 # Mọi thứ nằm trong ~/ChiTieuBuild, xóa thư mục đó là sạch.
 set -eo pipefail
 
@@ -18,6 +19,33 @@ fi
 
 mkdir -p "$DIR"
 cd "$DIR"
+
+if [ "${1:-}" = --watch ]; then
+  REPO=https://github.com/tiykuma/actuali.git
+  [ -d src/.git ] || git clone -q "$REPO" src
+  # Máy ngủ thì không build được.
+  caffeinate -i -w $$ &
+  LAST=""
+  echo "Đang chờ code mới. Cứ để cửa sổ này mở."
+  while true; do
+    NEW=$(git ls-remote "$REPO" refs/heads/main 2>/dev/null | cut -f1) || NEW=""
+    if [ -n "$NEW" ] && [ "$NEW" != "$LAST" ] && git -C src fetch -q origin main; then
+      LAST=$NEW
+      echo "BUILDING $NEW $(date '+%H:%M:%S')" > status.txt
+      # Chạy bản script của chính commit đó, phòng khi script cũng đổi.
+      if git -C src show "$NEW:dev/scripts/build-chi-tieu.sh" > run.sh && bash run.sh; then
+        echo "OK $NEW $(date '+%H:%M:%S')" > status.txt
+        osascript -e 'display notification "ChiTieu-unsigned.ipa đã sẵn sàng" with title "Build xong"' || true
+      else
+        echo "FAILED $NEW $(date '+%H:%M:%S')" > status.txt
+        osascript -e 'display notification "Claude đọc được log, cứ nhắn Claude" with title "Build lỗi"' || true
+      fi
+      echo "Đang chờ code mới..."
+    fi
+    sleep 20
+  done
+fi
+
 if [ -d src/.git ]; then
   git -C src fetch -q origin main
   git -C src reset -q --hard origin/main
