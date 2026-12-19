@@ -32,6 +32,19 @@ enum SpokenTransaction {
         return partial.count == 1 ? partial[0] : nil
     }
 
+    /// One entry of a spoken list: "10k bim bim" or "trà sữa 20 nghìn".
+    static func item(_ spoken: String) -> (cents: Int, name: String)? {
+        let text = spoken.precomposedStringWithCanonicalMapping
+        let characters = Array(text)
+        guard let amount = VietnameseText.firstAmount(in: text) else { return nil }
+        let (cents, overflow) = amount.value.multipliedReportingOverflow(by: 100)
+        guard !overflow else { return nil }
+        let name = String(characters[..<amount.range.lowerBound]) + " " + String(characters[amount.range.upperBound...])
+        let trimmed = name.split(separator: " ").joined(separator: " ")
+            .trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:-"))
+        return (cents, trimmed)
+    }
+
     /// Whether the amount was said in a currency the budget isn't kept in.
     /// "$20" must never be saved as 20 đồng.
     static func isForeign(_ spoken: String?, budgetCurrency: String) -> Bool {

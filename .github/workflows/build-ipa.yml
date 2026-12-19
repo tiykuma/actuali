@@ -146,7 +146,7 @@ jobs:
           rm -rf "$APP/PlugIns" "$APP/Extensions"
           # Shortcuts and Siri find actions through this file only.
           ACTIONS="$APP/Metadata.appintents/extract.actionsdata"
-          for intent in LogBankNotificationIntent LogDescribedTransactionIntent RecordSpokenTransactionIntent; do
+          for intent in LogBankNotificationIntent LogDescribedTransactionIntent RecordSpokenTransactionIntent RecordSpokenListIntent; do
             grep -q "$intent" "$ACTIONS" || { echo "::error::$intent missing from the app's actions"; exit 1; }
           done
           mkdir Payload && cp -R "$APP" Payload/

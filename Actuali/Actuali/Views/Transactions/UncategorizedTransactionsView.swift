@@ -73,6 +73,15 @@ struct UncategorizedTransactionsView: View {
                 }
                 .tint(.yellow)
             }
+            if !isSelecting, let suggestion = suggestions[transaction.id] {
+                Button {
+                    Task { await assignCategory(suggestion.id, to: transaction) }
+                } label: {
+                    Label("Use Suggestion", systemImage: "checkmark")
+                }
+                .tint(.green)
+                .accessibilityIdentifier("uncategorized.useSuggestion.\(transaction.id)")
+            }
         }
     }
 

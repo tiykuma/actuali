@@ -7,7 +7,7 @@ import Foundation
 struct RecordSpokenTransactionIntent: AppIntent {
     static let title: LocalizedStringResource = "Record Expense or Income"
     static let description = IntentDescription(
-        "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money.",
+        "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money.",
         categoryName: "Transactions"
     )
     static let openAppWhenRun = false
@@ -96,9 +96,90 @@ struct RecordSpokenTransactionIntent: AppIntent {
     }
 }
 
+/// "10k bim bim, 20k trà sữa, 40k gà rán, MB": a transaction for each, after
+/// one question about all of them.
+struct RecordSpokenListIntent: AppIntent {
+    static let title: LocalizedStringResource = "Record Several Expenses"
+    static let description = IntentDescription(
+        "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money.",
+        categoryName: "Transactions"
+    )
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Items", description: "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry.")
+    var items: [String]
+
+    @Parameter(title: "Account", description: "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess.")
+    var accountName: String?
+
+    @Parameter(title: "Date", description: "The day it happened, if the user says one, such as yesterday or hôm qua. Leave empty for today.")
+    var date: Date?
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let vietnamese = Locale.preferredLanguages.first?.hasPrefix("vi") ?? false
+        func say(_ vi: String, _ en: String) -> IntentDialog {
+            IntentDialog(stringLiteral: vietnamese ? vi : en)
+        }
+        let store = BudgetStore.shared
+        await store.ensureBudgetReady()
+        guard let budgetId = store.currentBudgetId else { throw LogTransactionError.noBudgetLoaded }
+        // All or nothing: a list with one entry dropped would look complete.
+        let read = items.map(SpokenTransaction.item)
+        guard !read.isEmpty, read.allSatisfy({ $0 != nil }) else {
+            throw $items.needsValueError(say("Mình nghe chưa rõ số tiền. Bạn nói lại từng món kèm số tiền nhé?", "I missed an amount. What were the items, each with its amount?"))
+        }
+        let things = read.compactMap(\.self)
+
+        let accountId: String? = if let accountName, !accountName.isEmpty {
+            await store.resolveAccountId(hint: SpokenTransaction.accountHint(accountName))
+        } else {
+            store.defaultAccountId(for: budgetId)
+        }
+        guard let account = await store.accountsForIntent(in: budgetId).first(where: { $0.id == accountId && !$0.closed }) else {
+            throw $accountName.needsValueError(say("Bạn trả bằng tài khoản nào?", "Which account was it?"))
+        }
+
+        let when = date ?? Date()
+        func money(_ cents: Int) -> String {
+            CurrencyAmountFormat.string(
+                cents: cents, currencyCode: store.currencyCode,
+                narrowSymbol: store.useNarrowCurrencySymbol, numberFormat: store.numberFormat
+            )
+        }
+        let total = money(things.reduce(0) { $0 + $1.cents })
+        let list = things.map { "\($0.name) \(money($0.cents))" }.joined(separator: ", ")
+        try await requestConfirmation(dialog: IntentDialog(stringLiteral: SpokenTransaction.question(
+            amount: total, payee: list, account: account.name, isIncome: false, date: when, vietnamese: vietnamese
+        )))
+
+        for (index, thing) in things.enumerated() {
+            var log = LogTransactionIntent(showConfirmation: false)
+            log.account = AccountEntity(id: account.id, name: account.name)
+            log.amount = "\(thing.cents / 100).\(String(format: "%02d", thing.cents % 100))"
+            log.payee = ""
+            log.notes = thing.name
+            log.date = when
+            log.isIncome = false
+            do {
+                _ = try await log.perform(using: store)
+            } catch where index > 0 {
+                // Saying it all again would enter the first ones twice.
+                return .result(dialog: say(
+                    "Chỉ lưu được \(index) trên \(things.count) món đầu. Bạn thêm nốt phần còn lại nhé.",
+                    "Only the first \(index) of \(things.count) were saved. Add the rest again."
+                ))
+            }
+        }
+        return .result(dialog: say("Đã lưu \(things.count) món.", "Saved \(things.count) items."))
+    }
+}
+
 // Siri AI's developer preview. The build sets the flag when its SDK has the API
 // (iOS 27.3); without it this is an ordinary Shortcuts action.
 #if SIRI_AI_PREVIEW
 @available(iOS 27.3, *)
 extension RecordSpokenTransactionIntent: ToolIntent {}
+@available(iOS 27.3, *)
+extension RecordSpokenListIntent: ToolIntent {}
 #endif

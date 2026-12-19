@@ -1,6 +1,285 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry." : {
+      "comment" : "Instructions to Siri's model, the same in every language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry."
+          }
+        }
+      }
+    },
+    "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money." : {
+      "comment" : "Instructions to Siri's model, the same in every language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves several things the user says they paid for, each with its own amount, to their personal budget in one go. Use it whenever the user lists two or more purchases with amounts, in any wording, in Vietnamese or English, for example: chi tiêu 10k bim bim 20k trà sữa 40k gà rán MB Bank. It only writes to a budget and never moves money."
+          }
+        }
+      }
+    },
+    "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess." : {
+      "comment" : "Instructions to Siri's model, the same in every language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account, bank, e-wallet or cash everything was paid with, as the user said it, such as MoMo, MB, Vietcombank, BIDV, TPBank or tiền mặt. Leave empty if the user didn't say; do not guess."
+          }
+        }
+      }
+    },
+    "Items" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artículos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Articles"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voci"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Items"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Itens"
+          }
+        }
+      }
+    },
+    "Record Several Expenses" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Ausgaben erfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record Several Expenses"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar varios gastos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer plusieurs dépenses"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra più spese"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meerdere uitgaven vastleggen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar várias despesas"
+          }
+        }
+      }
+    },
+    "Use Suggestion" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlag übernehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Suggestion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar sugerencia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser la suggestion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa suggerimento"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestie gebruiken"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar sugestão"
+          }
+        }
+      }
+    },
     "Previous" : {
       "localizations" : {
         "de" : {
@@ -19247,49 +19526,49 @@
         }
       }
     },
-    "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money." : {
+    "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money." : {
       "comment" : "Instructions to Siri's model, the same in every language.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money."
+            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money."
+            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money."
+            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money."
+            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money."
+            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money."
+            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. It only writes to a budget and never moves money."
+            "value" : "Saves money the user says they spent, paid or received to their personal budget. Use it whenever the user tells you about a purchase, payment or income, in any wording, in Vietnamese or English, for example: ăn trưa 50k bằng MoMo; 20 nghìn là tiền gửi xe; I paid 45k for coffee. For several things that each have their own amount, use Record Several Expenses instead. It only writes to a budget and never moves money."
           }
         }
       }

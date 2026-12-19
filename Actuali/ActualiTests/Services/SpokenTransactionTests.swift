@@ -17,6 +17,21 @@ struct SpokenTransactionTests {
         #expect(SpokenTransaction.match("", in: names) == nil)
     }
 
+    @Test(arguments: [
+        ("10k bim bim", 10000, "bim bim"), ("20k trà sữa", 20000, "trà sữa"), ("gà rán 40 nghìn", 40000, "gà rán"),
+        ("1tr2 giày", 1_200_000, "giày"), ("10000 bim bim", 10000, "bim bim"), ("50.000đ, xăng", 50000, "xăng"),
+    ])
+    func aListEntryIsItsAmountAndName(spoken: String, amount: Int, name: String) {
+        let item = SpokenTransaction.item(spoken)
+        #expect(item?.cents == amount * 100)
+        #expect(item?.name == name)
+    }
+
+    @Test func anEntryWithoutAnAmountIsRefused() {
+        #expect(SpokenTransaction.item("trà sữa") == nil)
+        #expect(SpokenTransaction.item("2 trà sữa") == nil)
+    }
+
     @Test func dollarsAreNeverSavedAsDong() {
         #expect(SpokenTransaction.isForeign("USD", budgetCurrency: "VND"))
         #expect(!SpokenTransaction.isForeign("vnd", budgetCurrency: "VND"))
