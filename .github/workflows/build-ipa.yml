@@ -51,6 +51,15 @@ jobs:
         run: |
           set -o pipefail
           SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          # Left to xcodebuild, the first boot on these machines can stall for good.
+          xcrun simctl list devices available | grep -B1 -m2 iPhone || true
+          for try in 1 2 3; do
+            xcrun simctl boot "$SIM" 2>/dev/null || true
+            xcrun simctl bootstatus "$SIM" > boot.log 2>&1 & BOOT=$!
+            for _ in $(seq 30); do kill -0 $BOOT 2>/dev/null || break; sleep 10; done
+            if ! kill -0 $BOOT 2>/dev/null; then echo "Booted on try $try"; break; fi
+            kill $BOOT; tail -3 boot.log; xcrun simctl shutdown "$SIM" || true; xcrun simctl erase "$SIM" || true
+          done
           xcodebuild test -project Actuali/Actuali.xcodeproj -scheme Actuali \
             -destination "platform=iOS Simulator,id=$SIM" \
             -only-testing:ActualiTests/VietnameseCaptureTests \
@@ -84,10 +93,11 @@ jobs:
             SIZE=$(stat -f %z test.log)
             if [ "$SIZE" = "$LAST" ]; then QUIET=$((QUIET + 15)); else QUIET=0; fi
             LAST=$SIZE
-            if [ $QUIET -ge 240 ]; then
+            if [ $QUIET -ge 420 ]; then
               echo "HUNG"
               sample Actuali 3 -file stacks.txt >/dev/null 2>&1 || true
               head -c 60000 stacks.txt || true
+              xcrun simctl list devices booted
               kill $TESTS; sleep 5; pkill -9 xcodebuild || true
               break
             fi
@@ -121,15 +131,24 @@ jobs:
 
       # The screens it prints are of demo data.
       - name: Screens
-        timeout-minutes: 30
+        timeout-minutes: 25
         run: |
           SIM=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          # Left to xcodebuild, the first boot on these machines can stall for good.
+          xcrun simctl list devices available | grep -B1 -m2 iPhone || true
+          for try in 1 2 3; do
+            xcrun simctl boot "$SIM" 2>/dev/null || true
+            xcrun simctl bootstatus "$SIM" > boot.log 2>&1 & BOOT=$!
+            for _ in $(seq 30); do kill -0 $BOOT 2>/dev/null || break; sleep 10; done
+            if ! kill -0 $BOOT 2>/dev/null; then echo "Booted on try $try"; break; fi
+            kill $BOOT; tail -3 boot.log; xcrun simctl shutdown "$SIM" || true; xcrun simctl erase "$SIM" || true
+          done
           xcrun simctl ui "$SIM" appearance dark || true
           xcodebuild test -project Actuali/Actuali.xcodeproj -scheme Actuali \
             -destination "platform=iOS Simulator,id=$SIM" \
             -parallel-testing-enabled NO -collect-test-diagnostics never \
             -only-testing:ActualiUITests/TransactionReviewUITests 2>&1 \
-            | grep -E "SCREEN |error:|Test Case|TEST "
+            | grep --line-buffered -E "SCREEN |error:|Test Case|TEST |Testing"
 
   ipa:
     runs-on: xcode-27
