@@ -747,21 +747,7 @@ struct AddTransactionView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("addTransaction.payee")
-                    if review != nil, !isTransfer, payeeName.isEmpty, !notes.isEmpty {
-                        Button {
-                            newKeyword = PayeeKeyword(keyword: PayeeKeyword.draft(from: notes))
-                        } label: {
-                            Label(String(localized: "Assign This Text to a Payee"), systemImage: "text.magnifyingglass")
-                                .font(.callout)
-                        }
-                        .accessibilityIdentifier("review.assignKeyword")
-                        .sheet(item: $newKeyword) { entry in
-                            PayeeKeywordEditor(entry: entry) { payee in
-                                payeeName = payee
-                            }
-                            .environmentObject(budgetStore)
-                        }
-                    }
+                    assignKeywordButton
                     .sheet(isPresented: $showPayeePicker) {
                         PayeePickerView(
                             payeeName: isTransfer ? "" : payeeName,
@@ -1481,6 +1467,28 @@ struct AddTransactionView: View {
         // An edit's Cancel row already owns Esc.
         .keyboardShortcut(isEditing ? nil : .cancelAction)
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// In a review, turns the memo of a transaction without a payee into a
+    /// keyword for one. Its own view: the form's body is too big to type-check
+    /// with it inline.
+    @ViewBuilder
+    private var assignKeywordButton: some View {
+        if review != nil, !isTransfer, payeeName.isEmpty, !notes.isEmpty {
+            Button {
+                newKeyword = PayeeKeyword(keyword: PayeeKeyword.draft(from: notes))
+            } label: {
+                Label(String(localized: "Assign This Text to a Payee"), systemImage: "text.magnifyingglass")
+                    .font(.callout)
+            }
+            .accessibilityIdentifier("review.assignKeyword")
+            .sheet(item: $newKeyword) { entry in
+                PayeeKeywordEditor(entry: entry) { payee in
+                    payeeName = payee
+                }
+                .environmentObject(budgetStore)
+            }
+        }
     }
 
     // MARK: - Review
