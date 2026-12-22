@@ -7,6 +7,8 @@ struct BankRulesView: View {
     @State private var unread: [String] = []
     @State private var editing: BankRule?
     @AppStorage(OwnNames.key) private var ownNames = ""
+    @State private var keywords: [PayeeKeyword] = []
+    @State private var editingKeyword: PayeeKeyword?
 
     var body: some View {
         List {
@@ -52,6 +54,41 @@ struct BankRulesView: View {
                 Text(String(localized: "Your full name as banks write it. When two of your banks report the same amount going out and coming in under this name within 30 minutes, it becomes one transfer."))
             }
 
+            Section {
+                ForEach(keywords) { entry in
+                    Button {
+                        editingKeyword = entry
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: entry.payee)
+                        } label: {
+                            Label {
+                                Text(verbatim: entry.keyword)
+                            } icon: {
+                                Image(systemName: "text.magnifyingglass")
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("bankRules.keyword.\(entry.id)")
+                }
+                .onDelete { offsets in
+                    keywords.remove(atOffsets: offsets)
+                    PayeeKeyword.save(keywords, budgetId: budgetStore.currentBudgetId)
+                }
+                Button {
+                    editingKeyword = PayeeKeyword()
+                } label: {
+                    Label(String(localized: "Add Keyword"), systemImage: "plus")
+                }
+                .accessibilityIdentifier("bankRules.addKeyword")
+            } header: {
+                Text(String(localized: "Payees by Keyword"))
+            } footer: {
+                Text(String(localized: "When a notification contains a keyword, such as momo-cashin, its payee is set, before any payee regex. Without a match and without a payee regex, the payee is left empty."))
+            }
+
             if !unread.isEmpty {
                 Section {
                     ForEach(unread, id: \.self) { text in
@@ -83,6 +120,10 @@ struct BankRulesView: View {
         .navigationTitle(String(localized: "Bank Notifications"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: reload)
+        .sheet(item: $editingKeyword, onDismiss: reload) { entry in
+            PayeeKeywordEditor(entry: entry)
+                .environmentObject(budgetStore)
+        }
         .sheet(item: $editing) { rule in
             BankRuleEditor(rule: rule) { saved in
                 if let index = rules.firstIndex(where: { $0.id == saved.id }) {
@@ -98,6 +139,7 @@ struct BankRulesView: View {
 
     private func reload() {
         rules = BankRule.load(budgetId: budgetStore.currentBudgetId)
+        keywords = PayeeKeyword.load(budgetId: budgetStore.currentBudgetId)
         // One a rule has since learned to read needs nothing more.
         unread = UnreadNotifications.load().filter { BankRule.match($0, in: rules) == nil }
     }
@@ -223,6 +265,74 @@ private struct BankRuleEditor: View {
             } else {
                 Label(String(localized: "This rule doesn't read the sample. Check the keywords and the amount regex."), systemImage: "exclamationmark.circle.fill")
                     .foregroundStyle(.orange)
+            }
+        }
+    }
+}
+
+/// One keyword and the payee it stands for.
+struct PayeeKeywordEditor: View {
+    @EnvironmentObject private var budgetStore: BudgetStore
+    @Environment(\.dismiss) private var dismiss
+    @State var entry: PayeeKeyword
+    /// Called with the payee once saved.
+    var onSave: (String) -> Void = { _ in }
+
+    private var suggestions: [String] {
+        let typed = String(VietnameseText.fold(entry.payee.trimmingCharacters(in: .whitespaces)))
+        guard !typed.isEmpty else { return [] }
+        return budgetStore.payees
+            .filter { $0.transferAccountId == nil && !$0.tombstone }
+            .map(\.name)
+            .filter { String(VietnameseText.fold($0)).contains(typed) && $0 != entry.payee }
+            .prefix(5)
+            .map { $0 }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(String(localized: "Keyword"), text: $entry.keyword)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .accessibilityIdentifier("payeeKeyword.keyword")
+                } footer: {
+                    Text(String(localized: "Part of the notification text, such as momo-cashin or ap-cashin."))
+                }
+                Section {
+                    TextField(String(localized: "Payee"), text: $entry.payee)
+                        .accessibilityIdentifier("payeeKeyword.payee")
+                    ForEach(suggestions, id: \.self) { name in
+                        Button {
+                            entry.payee = name
+                        } label: {
+                            Label {
+                                Text(verbatim: name)
+                            } icon: {
+                                Image(systemName: "person")
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(String(localized: "Payee by Keyword"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "Save")) {
+                        entry.keyword = entry.keyword.trimmingCharacters(in: .whitespaces)
+                        entry.payee = entry.payee.trimmingCharacters(in: .whitespaces)
+                        PayeeKeyword.add(entry, budgetId: budgetStore.currentBudgetId)
+                        onSave(entry.payee)
+                        dismiss()
+                    }
+                    .disabled(!entry.isComplete)
+                    .accessibilityIdentifier("payeeKeyword.save")
+                }
             }
         }
     }

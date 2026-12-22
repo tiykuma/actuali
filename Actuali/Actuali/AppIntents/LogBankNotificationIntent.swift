@@ -31,10 +31,13 @@ struct LogBankNotificationIntent: AppIntent {
         let rules = BankRule.load(budgetId: store.currentBudgetId)
         let match = BankRule.match(text, in: rules)
         // Without a rule, only a shortcut that names its account may guess.
-        guard let found = match?.found ?? (account == nil ? nil : BankNotificationParser.parse(text)),
+        guard var found = match?.found ?? (account == nil ? nil : BankNotificationParser.parse(text)),
               let own = account?.id ?? match?.rule.accountId else {
             UnreadNotifications.add(text)
             return .result()
+        }
+        if let named = PayeeKeyword.payee(for: text, in: PayeeKeyword.load(budgetId: store.currentBudgetId)) {
+            found.payee = named
         }
         let key = RecentNotifications.key(for: text, accountId: own)
         // A text with a date also has the time and balance, so it can't recur.

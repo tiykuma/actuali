@@ -1,6 +1,328 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add Keyword" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselwort hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Keyword"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir palabra clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un mot-clé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi parola chiave"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trefwoord toevoegen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar palavra-chave"
+          }
+        }
+      }
+    },
+    "Payees by Keyword" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfänger nach Schlüsselwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payees by Keyword"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beneficiarios por palabra clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bénéficiaires par mot-clé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beneficiari per parola chiave"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begunstigden per trefwoord"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beneficiários por palavra-chave"
+          }
+        }
+      }
+    },
+    "Payee by Keyword" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfänger nach Schlüsselwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payee by Keyword"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beneficiario por palabra clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bénéficiaire par mot-clé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beneficiario per parola chiave"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begunstigde per trefwoord"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beneficiário por palavra-chave"
+          }
+        }
+      }
+    },
+    "Keyword" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselwort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyword"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabra clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot-clé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola chiave"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trefwoord"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palavra-chave"
+          }
+        }
+      }
+    },
+    "Assign This Text to a Payee" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Text einem Empfänger zuordnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign This Text to a Payee"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar este texto a un beneficiario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Associer ce texte à un bénéficiaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assegna questo testo a un beneficiario"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze tekst aan een begunstigde koppelen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atribuir este texto a um beneficiário"
+          }
+        }
+      }
+    },
+    "Part of the notification text, such as momo-cashin or ap-cashin." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Teil des Mitteilungstexts, z. B. momo-cashin oder ap-cashin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part of the notification text, such as momo-cashin or ap-cashin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parte del texto de la notificación, como momo-cashin o ap-cashin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une partie du texte de la notification, comme momo-cashin ou ap-cashin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parte del testo della notifica, come momo-cashin o ap-cashin."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een deel van de meldingstekst, zoals momo-cashin of ap-cashin."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parte do texto da notificação, como momo-cashin ou ap-cashin."
+          }
+        }
+      }
+    },
+    "When a notification contains a keyword, such as momo-cashin, its payee is set, before any payee regex. Without a match and without a payee regex, the payee is left empty." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enthält eine Mitteilung ein Schlüsselwort wie momo-cashin, wird dessen Empfänger gesetzt, noch vor jeder Empfänger-Regex. Ohne Treffer und ohne Empfänger-Regex bleibt der Empfänger leer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a notification contains a keyword, such as momo-cashin, its payee is set, before any payee regex. Without a match and without a payee regex, the payee is left empty."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si una notificación contiene una palabra clave, como momo-cashin, se asigna su beneficiario, antes que cualquier regex de beneficiario. Sin coincidencia ni regex, el beneficiario queda vacío."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si une notification contient un mot-clé, comme momo-cashin, son bénéficiaire est appliqué, avant toute regex de bénéficiaire. Sans correspondance ni regex, le bénéficiaire reste vide."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se una notifica contiene una parola chiave, come momo-cashin, viene impostato il suo beneficiario, prima di qualsiasi regex. Senza corrispondenza né regex, il beneficiario resta vuoto."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevat een melding een trefwoord, zoals momo-cashin, dan wordt de bijbehorende begunstigde ingesteld, vóór elke regex. Zonder overeenkomst en zonder regex blijft de begunstigde leeg."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando uma notificação contém uma palavra-chave, como momo-cashin, o beneficiário dela é definido, antes de qualquer regex. Sem correspondência e sem regex, o beneficiário fica vazio."
+          }
+        }
+      }
+    },
     "One entry for each thing, its amount first and then what it was, such as 10k bim bim, 20k trà sữa, 1tr2 giày. Keep the user's words and units, leave out the account, and never join two things into one entry." : {
       "comment" : "Instructions to Siri's model, the same in every language.",
       "localizations" : {

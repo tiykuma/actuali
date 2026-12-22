@@ -9,6 +9,9 @@ enum BankNotificationParser {
         var isIncome: Bool
         /// Empty when the text names nobody.
         var payee: String
+        /// Whoever the text seems to name, even where that is too unsure to
+        /// be the payee. Only for telling the user's own transfers apart.
+        var party = ""
         /// The transfer description, without balances or account numbers.
         var memo: String
         var date: Date?
@@ -22,8 +25,9 @@ enum BankNotificationParser {
             }
             // Banks fill the note with the sender's name, so it only tells who
             // paid when money came in, and only if nothing else does.
-            let party = isIncome && transfer == nil ? "\(payee) | \(memo)" : payee
-            let folded = String(VietnameseText.fold(party))
+            let name = party.isEmpty ? payee : party
+            let text = isIncome && transfer == nil ? "\(name) | \(memo)" : name
+            let folded = String(VietnameseText.fold(text))
             return BankRule.words(names).contains { BankRule.offset(of: $0, in: folded) != nil }
         }
     }

@@ -89,6 +89,7 @@ struct AddTransactionView: View {
     /// What the review step opened with, and whether it is already dealt with.
     @State private var reviewedFrom: ReviewedFields?
     @State private var reviewSettled = false
+    @State private var newKeyword: PayeeKeyword?
 
     /// Initializer for the "Add" flow. The optional prefill parameters carry
     /// whatever an automation passed along — a failed Wallet log or the Add
@@ -746,6 +747,21 @@ struct AddTransactionView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("addTransaction.payee")
+                    if review != nil, !isTransfer, payeeName.isEmpty, !notes.isEmpty {
+                        Button {
+                            newKeyword = PayeeKeyword(keyword: PayeeKeyword.draft(from: notes))
+                        } label: {
+                            Label(String(localized: "Assign This Text to a Payee"), systemImage: "text.magnifyingglass")
+                                .font(.callout)
+                        }
+                        .accessibilityIdentifier("review.assignKeyword")
+                        .sheet(item: $newKeyword) { entry in
+                            PayeeKeywordEditor(entry: entry) { payee in
+                                payeeName = payee
+                            }
+                            .environmentObject(budgetStore)
+                        }
+                    }
                     .sheet(isPresented: $showPayeePicker) {
                         PayeePickerView(
                             payeeName: isTransfer ? "" : payeeName,

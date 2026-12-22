@@ -13,7 +13,9 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
     var amountPattern = ""
     /// Comma separated words that mean money came in, for banks without a sign.
     var incomeWords = ""
-    /// Optional. Without them the payee and note are worked out from the text.
+    /// Optional. Without a payee pattern, or when it finds nothing, the payee
+    /// stays empty: a guess would make a new payee from every memo. Without a
+    /// notes pattern the note is the memo, codes and numbers removed.
     var payeePattern = ""
     var notesPattern = ""
     /// The notification the rule was written against, kept to test changes on.
@@ -40,9 +42,8 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
         let head = BankNotificationParser.head(of: text)
         let isIncome = sign.map { $0 == "+" } ?? Self.words(incomeWords).contains { Self.offset(of: $0, in: head) != nil }
         var found = BankNotificationParser.describe(text, amount: amount, isIncome: isIncome)
-        if !payeePattern.isEmpty {
-            found.payee = Self.capture(payeePattern, in: text)?.first ?? ""
-        }
+        found.party = found.payee
+        found.payee = payeePattern.isEmpty ? "" : Self.capture(payeePattern, in: text)?.first ?? ""
         if !notesPattern.isEmpty {
             found.memo = Self.capture(notesPattern, in: text)?.first ?? ""
         }
@@ -160,6 +161,56 @@ struct BankRule: Codable, Identifiable, Equatable, Sendable {
     static func save(_ rules: [BankRule], budgetId: String?, defaults: UserDefaults = .standard) {
         guard let budgetId, let data = try? JSONEncoder().encode(rules) else { return }
         defaults.set(data, forKey: "bankRules.\(budgetId)")
+    }
+}
+
+/// Payees named by what a notification says, such as "momo-cashin" for MoMo,
+/// as wallets and shops put their own code in the memo instead of a name.
+struct PayeeKeyword: Codable, Identifiable, Equatable, Sendable {
+    var id = UUID()
+    var keyword = ""
+    var payee = ""
+
+    var isComplete: Bool {
+        !keyword.trimmingCharacters(in: .whitespaces).isEmpty && !payee.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// The payee of the first keyword in the text, case and accents aside.
+    static func payee(for text: String, in keywords: [PayeeKeyword]) -> String? {
+        let folded = String(VietnameseText.fold(text))
+        return keywords.first { entry in
+            let keyword = String(VietnameseText.fold(entry.keyword.trimmingCharacters(in: .whitespaces)))
+            return !keyword.isEmpty && folded.contains(keyword)
+        }?.payee.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// A keyword to start from: the memo's first word with letters, which is
+    /// where wallets put their code.
+    static func draft(from memo: String) -> String {
+        memo.split(whereSeparator: \.isWhitespace).first { $0.contains(where: \.isLetter) }.map {
+            $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:\"'()"))
+        } ?? memo
+    }
+
+    // ponytail: on this device, like the rules they go with.
+    static func load(budgetId: String?, defaults: UserDefaults = .standard) -> [PayeeKeyword] {
+        guard let budgetId, let data = defaults.data(forKey: "payeeKeywords.\(budgetId)") else { return [] }
+        return (try? JSONDecoder().decode([PayeeKeyword].self, from: data)) ?? []
+    }
+
+    static func save(_ keywords: [PayeeKeyword], budgetId: String?, defaults: UserDefaults = .standard) {
+        guard let budgetId, let data = try? JSONEncoder().encode(keywords) else { return }
+        defaults.set(data, forKey: "payeeKeywords.\(budgetId)")
+    }
+
+    /// Adds or, for a keyword already there, replaces.
+    static func add(_ entry: PayeeKeyword, budgetId: String?, defaults: UserDefaults = .standard) {
+        let fold = { (keyword: String) in String(VietnameseText.fold(keyword.trimmingCharacters(in: .whitespaces))) }
+        var keywords = load(budgetId: budgetId, defaults: defaults).filter {
+            $0.id != entry.id && fold($0.keyword) != fold(entry.keyword)
+        }
+        keywords.append(entry)
+        save(keywords, budgetId: budgetId, defaults: defaults)
     }
 }
 

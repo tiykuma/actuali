@@ -153,7 +153,9 @@ struct VietnameseCaptureTests {
         #expect(incoming.rule.accountId == "tp")
         #expect(incoming.found.amount == 3000)
         #expect(incoming.found.isIncome)
-        #expect(incoming.found.payee == "TRAN THI MAI")
+        // No payee regex: unsure names stay out of the payee.
+        #expect(incoming.found.payee == "")
+        #expect(incoming.found.party == "TRAN THI MAI")
         #expect(incoming.found.memo == "TRAN THI MAI chuyen tien")
         let source = try #require(incoming.found.transfer)
         #expect(source.isOwn)
@@ -289,11 +291,30 @@ struct VietnameseCaptureTests {
         #expect(take(200_000, "momo") == nil)
     }
 
+    @Test func keywordsNamePayeesFirstMatchWins() throws {
+        let keywords = [PayeeKeyword(keyword: "momo-cashin", payee: "MoMo"), PayeeKeyword(keyword: " AP-CASHIN ", payee: "Shopee ")]
+        #expect(PayeeKeyword.payee(for: "ND: MOMO-CASHIN 0987 Nap tien", in: keywords) == "MoMo")
+        #expect(PayeeKeyword.payee(for: "ND: ap-cashin.12345", in: keywords) == "Shopee")
+        #expect(PayeeKeyword.payee(for: "ND: chuyen tien", in: keywords) == nil)
+        #expect(PayeeKeyword.payee(for: "anything", in: [PayeeKeyword(keyword: " ", payee: "X")]) == nil)
+        #expect(PayeeKeyword.draft(from: "MOMO-CASHIN 0987654 nap tien") == "MOMO-CASHIN")
+        #expect(PayeeKeyword.draft(from: "12345 ap-cashin") == "ap-cashin")
+
+        let suite = "VietnameseCaptureTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        PayeeKeyword.add(keywords[0], budgetId: "b", defaults: defaults)
+        PayeeKeyword.add(PayeeKeyword(keyword: "MoMo-CashIn", payee: "Ví MoMo"), budgetId: "b", defaults: defaults)
+        #expect(PayeeKeyword.load(budgetId: "b", defaults: defaults).map(\.payee) == ["Ví MoMo"])
+        #expect(PayeeKeyword.load(budgetId: "c", defaults: defaults).isEmpty)
+    }
+
     @Test func aTransferToSomeoneElseIsNotOnesOwn() throws {
         let other = vcbOut.replacingOccurrences(of: "0987654321 TRAN THI MAI", with: "0987654321 LE VAN NAM")
         let found = try #require(BankRule.match(other, in: rules)?.found)
         #expect(found.transfer?.isOwn == false)
-        #expect(found.payee == "LE VAN NAM")
+        #expect(found.payee == "")
+        #expect(found.party == "LE VAN NAM")
     }
 
     @Test @MainActor func theTwoSidesOfATransferPairOnce() throws {
