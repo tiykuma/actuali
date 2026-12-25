@@ -747,7 +747,6 @@ struct AddTransactionView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("addTransaction.payee")
-                    assignKeywordButton
                     .sheet(isPresented: $showPayeePicker) {
                         PayeePickerView(
                             payeeName: isTransfer ? "" : payeeName,
@@ -781,6 +780,7 @@ struct AddTransactionView: View {
                         )
                         .environmentObject(budgetStore)
                     }
+                    assignKeywordButton
                 }
 
                 if showsCategorySection {
